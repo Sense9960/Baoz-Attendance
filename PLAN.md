@@ -257,7 +257,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **4.0 Hợp đồng API (chung):** `src/lib/presence-contract.ts` — `presenceUpdateSchema`, `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`. Backend và UI chỉ nối với nhau qua file này.
 - [x] **4. Logic trạng thái** `[backend]`: `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Thêm `GET /api/presence/me` (trả `MyPresence`, có `watcherCount`) cho trang `/me`. Viết test cho `presence.ts`.
 - [x] **5. Giao diện** `[ui]` (làm song song với bước 4, dựa trên hợp đồng 4.0): trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn. Kèm `lib/status-meta.ts` (nhãn + màu).
-- [ ] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
+- [x] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
 - [ ] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
 - [x] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
 - [ ] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
@@ -357,3 +357,8 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 8: service worker chỉ đăng ký ở production; `sw.js` không có fetch handler nên không cache gì (kể cả `/api/*`).
 - Bước 8: `sw.js` đã có handler `push`/`notificationclick`, payload dự kiến `{title, body, url}`; bước 9 xác nhận định dạng.
 - Bước 8: thêm `apple-touch-icon.png` (180) vì iOS không dùng icon trong manifest; `/install` vẫn yêu cầu đăng nhập.
+- Bước 6: bus (`lib/bus.ts`) chỉ chở `{ userId, showStatus }`, không chở thẻ; mỗi kết nối SSE tự gọi `getPresenceCard(userId, viewerId)` nên che trạng thái ẩn luôn tính riêng từng người xem, ở server.
+- Bước 6: logic SSE nằm ở `lib/presence-stream.ts` (route.ts của Next không cho export tên khác); route chỉ kiểm tra đăng nhập (401 JSON) rồi trả stream.
+- Bước 6: mỗi kết nối xử lý tin theo hàng đợi để `update` đúng thứ tự; mở stream gửi `retry: 3000` rồi `snapshot`; `ping` 25 giây/lần; snapshot lỗi thì đóng stream để EventSource tự nối lại.
+- Bước 6: client giữ thẻ mới hơn theo `updatedAt`; `connected` ban đầu là true để dòng "Mất kết nối" không chớp; EventSource đóng hẳn (vd. hết phiên) thì tự mở lại sau 5 giây; tab hiện lại thì gọi lại `GET /api/presence`.
+- Bước 6: lỗi listener của bus chỉ ghi `err.message`, không làm hỏng `setPresence()`.

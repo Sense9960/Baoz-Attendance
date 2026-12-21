@@ -1,39 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { PresenceCard } from "@/lib/presence-contract";
 import { BOARD_TEXT } from "@/lib/ui-text";
-import { apiJson } from "./api-client";
 import { StatusCard } from "./StatusCard";
+import { usePresenceStream } from "./usePresenceStream";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "error" }
-  | { kind: "ready"; cards: PresenceCard[] };
-
-// Loads the board once via GET /api/presence. Realtime (SSE) is added in step 6.
+// Realtime board: GET /api/presence, then live updates over SSE (usePresenceStream).
 export function PresenceBoard() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const { cards, status, connected, reload } = usePresenceStream();
 
-  const load = useCallback(async () => {
-    setState({ kind: "loading" });
-    try {
-      const cards = await apiJson<PresenceCard[]>("/api/presence");
-      setState({ kind: "ready", cards });
-    } catch {
-      setState({ kind: "error" });
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (state.kind === "loading") {
+  if (status === "loading") {
     return (
       <div className="flex flex-col gap-3" aria-busy="true">
         <p className="sr-only">{BOARD_TEXT.loading}</p>
@@ -43,30 +22,35 @@ export function PresenceBoard() {
     );
   }
 
-  if (state.kind === "error") {
+  if (status === "error") {
     return (
       <Alert variant="destructive" className="flex flex-col items-start gap-2 rounded-2xl p-4">
         <AlertDescription className="text-destructive">{BOARD_TEXT.loadError}</AlertDescription>
-        <Button variant="outline" className="h-11 px-4" onClick={() => void load()}>
+        <Button variant="outline" className="h-11 px-4" onClick={reload}>
           {BOARD_TEXT.retry}
         </Button>
       </Alert>
     );
   }
 
-  if (state.cards.length === 0) {
-    return (
-      <Card className="items-center rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground ring-0">
-        {BOARD_TEXT.empty}
-      </Card>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-4" aria-live="polite">
-      {state.cards.map((card) => (
-        <StatusCard key={card.userId} card={card} />
-      ))}
+    <div className="flex flex-col gap-4">
+      {!connected && (
+        <p role="status" className="text-center text-xs text-muted-foreground">
+          {BOARD_TEXT.reconnecting}
+        </p>
+      )}
+      {cards.length === 0 ? (
+        <Card className="items-center rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground ring-0">
+          {BOARD_TEXT.empty}
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-4" aria-live="polite">
+          {cards.map((card) => (
+            <StatusCard key={card.userId} card={card} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

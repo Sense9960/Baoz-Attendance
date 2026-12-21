@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Status } from "@prisma/client";
 import { presenceUpdateSchema } from "@/lib/presence-contract";
 
@@ -90,6 +90,7 @@ upsert.mockImplementation(
   },
 );
 
+import { onPresenceChange } from "./bus";
 import { computeUntil, getMyPresence, getPresenceCard, getPresenceList, setPresence } from "./presence";
 
 const T0 = new Date("2026-12-22T03:00:00.000Z");
@@ -285,5 +286,57 @@ describe("getPresenceCard", () => {
     await setPresence("boss", parse({ status: "BUSY", note: "Bí mật", hidden: true }), T0);
     const card = await getPresenceCard("boss", "admin", T0);
     expect(card).toMatchObject({ status: null, note: null, hidden: true });
+  });
+});
+
+describe("bus publishing (step 6)", () => {
+  const unsubs: (() => void)[] = [];
+  afterEach(() => {
+    unsubs.splice(0).forEach((u) => u());
+    vi.restoreAllMocks();
+  });
+  const listen = () => {
+    const listener = vi.fn();
+    unsubs.push(onPresenceChange(listener));
+    return listener;
+  };
+
+  it("publishes only the userId and showStatus once per setPresence", async () => {
+    const listener = listen();
+    await setPresence("boss", parse({ status: "BUSY", note: "Bí mật", hidden: true }), T0);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith({ userId: "boss", showStatus: true });
+    expect(JSON.stringify(listener.mock.calls)).not.toContain("Bí mật");
+  });
+
+  it("reports showStatus = false for a user who is not on the board", async () => {
+    const listener = listen();
+    await setPresence("nv1", parse({ status: "BUSY" }), T0);
+    expect(listener).toHaveBeenCalledWith({ userId: "nv1", showStatus: false });
+  });
+
+  it("publishes when an expired status is reverted on read", async () => {
+    await setPresence("boss", parse({ status: "BUSY", minutes: 15 }), T0);
+    const listener = listen();
+    await getPresenceList("nv1", minutesAfter(16));
+    expect(listener).toHaveBeenCalledWith({ userId: "boss", showStatus: true });
+  });
+
+  it("does not publish when nothing was written", async () => {
+    const listener = listen();
+    await expect(setPresence("ghost", parse({ status: "BUSY" }), T0)).rejects.toMatchObject({ status: 404 });
+    await getPresenceList("nv1", T0);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("still resolves when a bus listener throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    unsubs.push(
+      onPresenceChange(() => {
+        throw new Error("listener broke");
+      }),
+    );
+    const change = await setPresence("boss", parse({ status: "DND" }), T0);
+    expect(change.current.status).toBe("DND");
   });
 });

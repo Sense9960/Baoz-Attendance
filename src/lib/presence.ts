@@ -2,6 +2,7 @@
 // PresenceStatus table (one row per user, always overwritten, no history).
 // Privacy: never log notes or who watches whom from this module.
 import type { Prisma, Status } from "@prisma/client";
+import { publishPresenceChange } from "@/lib/bus";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import type { MyPresence, PresenceCard, PresenceUpdate } from "@/lib/presence-contract";
@@ -17,6 +18,7 @@ export type PresenceState = {
 
 export type PresenceChange = {
   userId: string;
+  showStatus: boolean; // whether this user is on the board
   previous: PresenceState | null; // null = the user had no PresenceStatus row yet
   current: PresenceState;
 };
@@ -65,7 +67,7 @@ export async function setPresence(
 ): Promise<PresenceChange> {
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, presence: { select: presenceSelect } },
+    select: { id: true, showStatus: true, presence: { select: presenceSelect } },
   });
   if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
 
@@ -84,17 +86,22 @@ export async function setPresence(
     select: presenceSelect,
   });
 
-  const change: PresenceChange = { userId, previous: user.presence, current };
+  const change: PresenceChange = { userId, showStatus: user.showStatus, previous: user.presence, current };
   await afterPresenceChange(change);
   return change;
 }
 
 // Side effects of a status change. Every change (manual, expiry, auto-off) passes here.
-// TODO(step 6): publish an `update` event on the bus (lib/bus.ts) for the SSE streams.
+// The DB write already succeeded, so a side-effect failure must not fail the request.
 // TODO(step 9): if current.status === "AVAILABLE" && previous?.status !== "AVAILABLE",
 //               send Web Push to the watchers of `userId`, then delete those Watch rows.
 async function afterPresenceChange(change: PresenceChange): Promise<void> {
-  void change;
+  try {
+    // Only ids go on the bus; each SSE stream builds its own masked card per viewer.
+    publishPresenceChange({ userId: change.userId, showStatus: change.showStatus });
+  } catch (err) {
+    console.error("Presence bus publish failed", err instanceof Error ? err.message : err);
+  }
 }
 
 function isExpired(state: PresenceState | null, now: Date): boolean {
