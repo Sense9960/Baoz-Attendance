@@ -1,0 +1,60 @@
+# AGENTS.md — Office Status
+
+## Dự án
+PWA nội bộ công ty. Sếp đặt trạng thái (Có mặt / Đang họp / Không làm phiền /
+Ra ngoài / Không ở văn phòng); nhân viên xem theo thời gian thực và bấm
+"Báo khi rảnh" để nhận Web Push khi sếp chuyển sang Có mặt.
+PLAN.md là nguồn chuẩn duy nhất cho phạm vi, data model, API và tiêu chí nghiệm thu.
+
+## Tech stack
+Next.js 15 (App Router) + TypeScript strict · Tailwind + shadcn/ui ·
+Prisma + PostgreSQL · Auth.js v5 (Credentials + bcrypt) · Zod ·
+Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
+
+## Lệnh thường dùng
+- Dev dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status`); Docker Compose chỉ dùng từ bước 10
+- `npm run dev` — chạy dev server ở cổng 3000
+- `npm run lint` · `npm run typecheck` (tsc --noEmit) · `npm test` (Vitest)
+- `npx prisma migrate dev --name <tên>` · `npx prisma db seed`
+- `npm run build` — build production (output: standalone)
+
+## Cấu trúc thư mục
+- `app/`: các trang và route handler (`app/api/**/route.ts`)
+- `lib/`: toàn bộ logic nghiệp vụ: auth, db, bus, presence, push, scheduler, status-meta
+- `components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`); `prisma/`: schema + seed; `public/sw.js`: service worker
+- Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.ts`
+
+## Quy ước code
+- Route handler phải mỏng: kiểm tra đăng nhập → validate body bằng Zod → gọi hàm trong lib → trả JSON.
+- Mọi thay đổi trạng thái đều phải đi qua `setPresence()` trong `lib/presence.ts`
+  (hàm này ghi DB, phát sự kiện SSE và kích hoạt push). Không được ghi bảng
+  `PresenceStatus` ở bất kỳ chỗ nào khác.
+- Trạng thái bị ẩn phải lọc ở phía server trong `getPresenceList()`; không bao giờ
+  gửi `status`, `note`, `until` của người đang ẩn xuống client.
+- Route nào thay đổi dữ liệu thì phải gọi `requireRole()`; tài khoản STAFF không bao giờ được đổi trạng thái.
+- Route SSE và push: `export const runtime = 'nodejs'` và
+  `export const dynamic = 'force-dynamic'`.
+- Prisma client và event bus là singleton, gắn vào `globalThis`.
+- Lưu thời gian theo UTC; hiển thị theo giờ Asia/Ho_Chi_Minh.
+- Chữ trên giao diện bằng tiếng Việt, gom vào `lib/status-meta.ts` / file hằng số;
+  tên biến, comment và commit message bằng tiếng Anh.
+- Không thêm thư viện nào ngoài danh sách trong PLAN.md khi chưa hỏi trước.
+
+## Quy tắc quyền riêng tư (bắt buộc)
+- Không lưu lịch sử trạng thái: mỗi người chỉ có 1 dòng `PresenceStatus`, luôn ghi đè.
+- Không ghi log nội dung ghi chú, cũng không ghi log ai đang theo dõi ai.
+- Bản MVP không có bất kỳ tính năng theo dõi vị trí, WiFi, camera hay cảm biến nào.
+
+## Kiểm thử
+- Unit test cho `lib/presence.ts`: hết hạn `until`, lọc trạng thái ẩn, push chỉ
+  gửi đúng 1 lần khi chuyển sang AVAILABLE và các dòng Watch bị xoá sau đó.
+- Unit test cho `lib/push.ts` (mock web-push): lỗi 404/410 thì xoá subscription.
+- Lint, typecheck và test phải qua hết trước mỗi lần commit.
+
+## Git
+- Mỗi bước trong PLAN.md là một commit: `step N: <tóm tắt>`.
+- Không bao giờ commit `.env`; luôn cập nhật `.env.example`.
+
+## Ngoài phạm vi
+Hàng chờ "Xin gặp", đồng bộ lịch Outlook/Google, cảm biến và
+Home Assistant, đăng nhập Microsoft 365. Không làm những phần này.

@@ -1,0 +1,298 @@
+# Office Status – Kế hoạch MVP (sếp tự bấm trạng thái)
+
+Cập nhật: 2026-12-21
+
+## Mục tiêu và phạm vi
+
+Bản MVP là một web app nội bộ (PWA): sếp tự bấm trạng thái, nhân viên xem được ngay theo thời gian thực, và đăng ký "Báo khi rảnh". Không cần phần cứng, làm xong trong khoảng 1 tuần để demo cho sếp.
+
+**Trong phạm vi**
+
+- Đăng nhập bằng email + mật khẩu, 3 vai trò: `BOSS`, `STAFF`, `ADMIN`
+- Sếp đặt trạng thái: Có mặt / Đang họp / Không làm phiền / Ra ngoài / Không ở văn phòng, kèm ghi chú ngắn và giờ tự hết hạn (tuỳ chọn)
+- Sếp bật/tắt "Ẩn trạng thái"
+- Nhân viên xem thẻ trạng thái, cập nhật realtime không cần tải lại trang
+- Nút "Báo khi rảnh": khi sếp chuyển sang Có mặt thì gửi Web Push cho người đã đăng ký (1 lần rồi tự huỷ)
+- Cài được lên điện thoại như app (PWA)
+- Admin tạo/sửa user bằng script seed
+
+**Ngoài phạm vi (để giai đoạn sau)**
+
+- Nút "Xin gặp" và hàng chờ
+- Đồng bộ lịch Outlook/Google
+- Cảm biến mmWave, Home Assistant, đèn LED trước cửa
+- Đăng nhập Microsoft 365 (Entra ID)
+- Lưu lịch sử trạng thái: **cố ý không lưu**, chỉ giữ trạng thái hiện tại
+
+## Tech stack
+
+Một project Next.js duy nhất, chạy Node (self-host), không tách backend riêng ở bản MVP.
+
+| Phần | Chọn | Ghi chú |
+| --- | --- | --- |
+| Framework | Next.js 15 (App Router) + TypeScript | Route Handlers làm API |
+| UI | Tailwind CSS + shadcn/ui | Mobile-first |
+| Database | PostgreSQL + Prisma | Dev dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status`) |
+| Auth | Auth.js (NextAuth v5), Credentials provider, mật khẩu băm bằng bcrypt | Session JWT, có `role` trong token |
+| Realtime | Server-Sent Events (SSE) | Route `runtime = 'nodejs'`, không deploy serverless |
+| Thông báo | Web Push với thư viện `web-push` + khoá VAPID | iPhone cần iOS 16.4+ và phải "Thêm vào màn hình chính" |
+| PWA | `manifest.webmanifest` + service worker tự viết (`public/sw.js`) | Không dùng plugin PWA nặng |
+| Validate | Zod | Cho mọi body của API |
+| Test | Vitest | Unit test cho `lib/` |
+| Chạy production | Docker Compose (app + postgres) | Đặt trên server công ty |
+
+## Trạng thái và quy tắc
+
+Có 5 trạng thái. Người được hiển thị là user có `showStatus = true` (bản MVP: chỉ sếp).
+
+| Mã | Hiển thị | Màu | Tính là "rảnh" |
+| --- | --- | --- | --- |
+| `AVAILABLE` | Có mặt | Xanh lá | Có |
+| `BUSY` | Đang họp | Cam | Không |
+| `DND` | Không làm phiền | Đỏ | Không |
+| `AWAY` | Ra ngoài | Xám | Không |
+| `OFF` | Không ở văn phòng | Xám nhạt | Không |
+
+**Quy tắc**
+
+1. Chỉ user có role `BOSS` hoặc `ADMIN` được đổi trạng thái của chính mình; `ADMIN` đổi được cho người khác.
+2. Khi đặt trạng thái có thể chọn "trong 15 / 30 / 60 phút" hoặc giờ cụ thể. Hết giờ thì tự về trạng thái mặc định của người đó (`defaultStatus`, mặc định `AVAILABLE`).
+3. Hết hạn được kiểm tra bằng một vòng lặp `setInterval` 30 giây trong server, và kiểm tra thêm mỗi lần đọc trạng thái (phòng khi server vừa khởi động lại).
+4. Ghi chú tối đa 80 ký tự, ví dụ "Họp với khách tới 11h".
+5. "Ẩn trạng thái" bật thì nhân viên chỉ thấy thẻ với chữ "Không hiển thị", không thấy trạng thái lẫn ghi chú. Đăng ký "Báo khi rảnh" vẫn giữ.
+6. Mỗi ngày lúc 19:00 tự chuyển về `OFF` (cấu hình được bằng biến môi trường `AUTO_OFF_TIME`).
+7. Không lưu lịch sử: bảng trạng thái chỉ có 1 dòng mỗi người, mỗi lần đổi là ghi đè.
+
+## Data model (Prisma)
+
+Bốn bảng. `PresenceStatus` chỉ giữ trạng thái hiện tại, không có bảng lịch sử.
+
+```prisma
+enum Role { BOSS STAFF ADMIN }
+enum Status { AVAILABLE BUSY DND AWAY OFF }
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  title         String?            // "Giám đốc"
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(STAFF)
+  showStatus    Boolean  @default(false) // có hiện thẻ trên trang chủ không
+  defaultStatus Status   @default(AVAILABLE)
+  createdAt     DateTime @default(now())
+  presence      PresenceStatus?
+  watching      Watch[]  @relation("watcher")
+  watchedBy     Watch[]  @relation("target")
+  pushSubs      PushSubscription[]
+}
+
+model PresenceStatus {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    Status
+  note      String?  @db.VarChar(80)
+  until     DateTime?   // hết hạn thì về defaultStatus
+  hidden    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+// "Báo khi rảnh" – dùng 1 lần, gửi xong thì xoá
+model Watch {
+  watcherId String
+  targetId  String
+  createdAt DateTime @default(now())
+  watcher   User @relation("watcher", fields: [watcherId], references: [id], onDelete: Cascade)
+  target    User @relation("target", fields: [targetId], references: [id], onDelete: Cascade)
+  @@id([watcherId, targetId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+```
+
+## API
+
+Tất cả route yêu cầu đã đăng nhập (trừ route của Auth.js và `/api/health`). Sai quyền trả `403`, body sai trả `400` kèm lỗi Zod.
+
+| Method | Route | Ai được gọi | Làm gì |
+| --- | --- | --- | --- |
+| GET | `/api/presence` | Mọi user | Danh sách thẻ của user có `showStatus`; nếu `hidden` thì bỏ `status`, `note`, `until` |
+| PUT | `/api/presence/me` | BOSS, ADMIN | Body `{ status, note?, minutes? \| until?, hidden? }`; ghi đè rồi phát sự kiện SSE |
+| PUT | `/api/presence/[userId]` | ADMIN | Giống trên, cho người khác |
+| GET | `/api/presence/stream` | Mọi user | SSE: gửi `snapshot` khi mở, sau đó `update` mỗi lần đổi; `ping` 25 giây/lần |
+| POST | `/api/watch/[targetId]` | Mọi user | Đăng ký "Báo khi rảnh" |
+| DELETE | `/api/watch/[targetId]` | Mọi user | Huỷ đăng ký |
+| GET | `/api/watch` | Mọi user | Danh sách đang đăng ký của mình |
+| GET | `/api/push/public-key` | Mọi user | Trả VAPID public key |
+| POST | `/api/push/subscribe` | Mọi user | Lưu subscription của trình duyệt (upsert theo `endpoint`) |
+| DELETE | `/api/push/subscribe` | Mọi user | Xoá subscription |
+| GET | `/api/health` | Không cần đăng nhập | Trả `ok`, dùng cho Docker healthcheck |
+
+Ví dụ phản hồi `GET /api/presence`:
+
+```json
+[{ "userId": "ck1", "name": "Anh Minh", "title": "Giám đốc",
+   "status": "BUSY", "note": "Họp khách", "until": "2026-12-22T04:00:00Z",
+   "hidden": false, "updatedAt": "2026-12-22T03:15:00Z", "watching": true }]
+```
+
+## Màn hình
+
+Bốn trang, thiết kế cho điện thoại trước (rộng 375px), giao diện tiếng Việt.
+
+1. **`/login`**: email + mật khẩu, nhớ đăng nhập 30 ngày.
+2. **`/` – Bảng trạng thái (mọi người)**
+    - Mỗi người hiển thị là một thẻ: tên, chức vụ, chấm màu + tên trạng thái, ghi chú, "từ 10:15", "đến 11:00" nếu có `until`.
+    - Nút **Báo khi rảnh** (chuyển thành "Đã đăng ký ✓ – Huỷ"); ẩn nút khi người đó đang `AVAILABLE`.
+    - Lần đầu bấm Báo khi rảnh thì xin quyền thông báo của trình duyệt và lưu push subscription.
+    - Dòng nhỏ "Mất kết nối, đang thử lại…" khi SSE rớt.
+3. **`/me` – Bảng điều khiển của sếp (BOSS, ADMIN)**
+    - 5 nút lớn, mỗi nút một trạng thái, bấm 1 lần là đổi ngay (không cần nút Lưu).
+    - Hàng chip thời lượng: "Không hẹn giờ / 15 phút / 30 phút / 1 giờ / Tới giờ…".
+    - Ô ghi chú 80 ký tự, công tắc **Ẩn trạng thái**.
+    - Hiển thị số người đang chờ "Báo khi rảnh" (chỉ số lượng, không cần tên).
+4. **`/install`**: hướng dẫn cài lên màn hình chính cho iPhone (Safari → Chia sẻ → Thêm vào MH chính) và Android (Chrome → Cài đặt ứng dụng).
+
+## Realtime và "Báo khi rảnh"
+
+Một `EventEmitter` dùng chung trong process Node làm bus sự kiện; đủ cho 1 server. Khi sếp đổi trạng thái, luồng chạy như sau:
+
+1. `PUT /api/presence/me` gọi `setPresence()` ghi vào `PresenceStatus`.
+2. `setPresence()` phát sự kiện `update` lên bus.
+3. Mọi kết nối `/api/presence/stream` đang mở nhận sự kiện và gửi xuống trình duyệt (đã lọc theo `hidden`).
+4. Nếu trạng thái mới là `AVAILABLE` và trước đó không phải `AVAILABLE`: lấy hết `Watch` có `targetId` đó, gửi Web Push "Anh Minh đang rảnh" tới mọi `PushSubscription` của từng người đăng ký, rồi xoá các `Watch` đó.
+5. Push trả lỗi `404` hoặc `410` thì xoá subscription đó (trình duyệt đã huỷ).
+6. Việc hết hạn `until` và tự về `OFF` lúc 19:00 cũng đi qua đúng hàm `setPresence()` này, nên cũng phát SSE và gửi push.
+
+**Lưu ý kỹ thuật**
+
+- Bus phải là singleton gắn vào `globalThis` để không bị tạo lại khi hot-reload ở dev.
+- Route SSE: `export const runtime = 'nodejs'` và `export const dynamic = 'force-dynamic'`; header `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no` (để reverse proxy không giữ bộ đệm).
+- Client dùng `EventSource`, tự kết nối lại; khi tab hiện lại (`visibilitychange`) thì gọi lại `GET /api/presence` cho chắc.
+- Service worker `public/sw.js`: nghe `push` → `showNotification`; nghe `notificationclick` → mở `/`.
+- Khoá VAPID tạo 1 lần bằng `npx web-push generate-vapid-keys`, lưu trong `.env`.
+
+## Cấu trúc thư mục
+
+```text
+office-status/
+├─ app/
+│  ├─ (auth)/login/page.tsx
+│  ├─ page.tsx                 # Bảng trạng thái
+│  ├─ me/page.tsx              # Bảng điều khiển của sếp
+│  ├─ install/page.tsx
+│  ├─ manifest.ts
+│  └─ api/
+│     ├─ auth/[...nextauth]/route.ts
+│     ├─ presence/route.ts
+│     ├─ presence/me/route.ts
+│     ├─ presence/[userId]/route.ts
+│     ├─ presence/stream/route.ts
+│     ├─ watch/route.ts
+│     ├─ watch/[targetId]/route.ts
+│     ├─ push/public-key/route.ts
+│     ├─ push/subscribe/route.ts
+│     └─ health/route.ts
+├─ components/
+│  ├─ PresenceCard.tsx
+│  ├─ StatusButtons.tsx
+│  └─ usePresenceStream.ts
+├─ lib/
+│  ├─ auth.ts                  # cấu hình Auth.js, requireRole()
+│  ├─ db.ts                    # Prisma client singleton
+│  ├─ bus.ts                   # EventEmitter singleton
+│  ├─ presence.ts              # setPresence(), getPresenceList(), lọc hidden
+│  ├─ push.ts                  # gửi Web Push, dọn subscription hỏng
+│  ├─ scheduler.ts             # interval 30s: hết hạn until + AUTO_OFF_TIME
+│  └─ status-meta.ts           # nhãn tiếng Việt + màu cho từng Status
+├─ prisma/
+│  ├─ schema.prisma
+│  └─ seed.ts                  # tạo 1 BOSS, 1 ADMIN, 2 STAFF
+├─ public/sw.js, public/icons/
+├─ instrumentation.ts          # khởi động scheduler khi server chạy
+├─ Dockerfile, docker-compose.yml
+├─ AGENTS.md, CLAUDE.md, PLAN.md
+└─ .env.example
+```
+
+Biến môi trường trong `.env.example`:
+
+```env
+DATABASE_URL="postgresql://postgres:MATKHAU@localhost:5433/office_status?schema=public"
+AUTH_SECRET=""
+VAPID_PUBLIC_KEY=""
+VAPID_PRIVATE_KEY=""
+VAPID_SUBJECT="mailto:it@congty.vn"
+AUTO_OFF_TIME="19:00"
+TZ="Asia/Ho_Chi_Minh"
+```
+
+## Các bước thực hiện
+
+Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước nào xong thì tick.
+
+- [x] **1. Khởi tạo:** `create-next-app` (TS, Tailwind, App Router), cài shadcn/ui, Prisma, Zod, Vitest. Tạo `.env.example`. Database dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status` đã tạo sẵn), không cần Docker ở bước này.
+- [ ] **2. Database:** viết `schema.prisma`, chạy `npx prisma migrate dev --name init`, viết `seed.ts` tạo 4 user mẫu (mật khẩu in ra console khi seed).
+- [ ] **3. Đăng nhập:** Auth.js Credentials + bcrypt, middleware chặn trang khi chưa đăng nhập, helper `requireRole()`.
+- [ ] **4. Logic trạng thái:** `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Viết test cho `presence.ts`.
+- [ ] **5. Giao diện:** trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn.
+- [ ] **6. Realtime:** `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
+- [ ] **7. Scheduler:** `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
+- [ ] **8. PWA:** `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
+- [ ] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
+- [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
+
+## Tiêu chí nghiệm thu
+
+MVP xong khi tất cả các ý sau đạt trên 1 iPhone và 1 Android thật:
+
+- [ ] Sếp bấm "Đang họp" trên `/me`, điện thoại nhân viên đang mở `/` đổi trong dưới 2 giây, không tải lại trang.
+- [ ] Đặt "Đang họp – 15 phút", sau 15 phút tự về "Có mặt".
+- [ ] Nhân viên bấm "Báo khi rảnh", khoá màn hình; sếp chuyển sang "Có mặt" thì điện thoại nhận thông báo. Lần đổi tiếp theo không báo nữa.
+- [ ] Sếp bật "Ẩn trạng thái": nhân viên chỉ thấy "Không hiển thị"; gọi thẳng `GET /api/presence` cũng không lộ trạng thái.
+- [ ] Tài khoản `STAFF` gọi `PUT /api/presence/me` nhận `403`.
+- [ ] 19:00 trạng thái tự về "Không ở văn phòng".
+- [ ] Restart server, trạng thái và đăng ký vẫn còn; client tự kết nối lại SSE.
+- [ ] Cài được lên màn hình chính, mở lên không có thanh địa chỉ trình duyệt.
+
+## Triển khai
+
+Chạy bằng Docker Compose trên server công ty (VM riêng nếu được cấp). Điểm bắt buộc là **HTTPS**: service worker và Web Push không chạy trên HTTP, trừ `localhost`.
+
+| Cách có HTTPS | Khi nào dùng | Ghi chú |
+| --- | --- | --- |
+| Cloudflare Tunnel | Muốn mở app từ 4G, ngoài văn phòng | Cần 1 tên miền trên Cloudflare; bật thêm Cloudflare Access nếu chỉ cho email công ty |
+| Caddy + tên miền thật, DNS nội bộ trỏ về IP server | Chỉ dùng trong LAN | Caddy tự lấy chứng chỉ bằng DNS challenge |
+
+Với Cloudflare Tunnel và SSE: để nguyên `ping` 25 giây/lần để kết nối không bị cắt do im lặng quá lâu.
+
+Sao lưu: `pg_dump` hằng đêm qua cron là đủ, dữ liệu rất nhỏ.
+
+## Cách làm việc với Claude Code
+
+Đặt `PLAN.md`, `AGENTS.md`, `CLAUDE.md` ở gốc repo. Mở `claude` ngay trong thư mục repo, rồi mỗi lần chỉ cần gõ:
+
+```text
+Làm bước tiếp theo trong PLAN.md
+```
+
+Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới commit, việc gì phải hỏi trước) nằm trong `CLAUDE.md` và `AGENTS.md`.
+
+## Giả định
+
+- Bước 1: ghim `create-next-app@15` → Next.js 15.5, React 19, Tailwind v4 (đúng "Next.js 15" của PLAN, bản mới nhất đã là 16).
+- Bước 1: không dùng thư mục `src/`, alias `@/*` trỏ về gốc repo — khớp cấu trúc thư mục ở trên.
+- Bước 1: `next dev` không bật Turbopack, cho chắc với SSE và `instrumentation.ts`.
+- Bước 1: nâng `@types/node` lên `^22` vì Vitest 5 yêu cầu (máy đang chạy Node 22).
+- Bước 1: Prisma 7 (`prisma` + `@prisma/client` 7.x) — bản mới nhất, PLAN không ghi phiên bản.
+- Bước 1: shadcn/ui khởi tạo bằng mặc định hiện tại (`base-nova`, màu nền neutral); `lib/utils.ts` dùng gói `cn`.
+- Bước 1: không chạy `prisma init` vì lệnh này đụng tới `.env`; schema sẽ viết tay ở bước 2.
+- Bước 1: script `npm test` chạy `vitest run --passWithNoTests` để qua khi chưa có test.
