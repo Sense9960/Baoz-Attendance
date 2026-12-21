@@ -22,3 +22,13 @@ export function errorResponse(err: unknown): NextResponse {
   console.error("Unhandled route error", err);
   return NextResponse.json({ error: "Lỗi máy chủ" }, { status: 500 });
 }
+
+// Reads a JSON request body; a missing or malformed body becomes HttpError(400)
+// instead of a SyntaxError (which errorResponse() would turn into a 500).
+export async function readJsonBody(req: Request): Promise<unknown> {
+  try {
+    return await req.json();
+  } catch {
+    throw new HttpError(400, "Body không phải JSON hợp lệ");
+  }
+}

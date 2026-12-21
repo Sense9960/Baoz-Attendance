@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { errorResponse, HttpError } from "./http";
+import { errorResponse, HttpError, readJsonBody } from "./http";
 
 describe("errorResponse", () => {
   it("uses the status of an HttpError", async () => {
@@ -21,5 +21,22 @@ describe("errorResponse", () => {
     const res = errorResponse(new Error("boom"));
     expect(res.status).toBe(500);
     spy.mockRestore();
+  });
+});
+
+describe("readJsonBody", () => {
+  it("returns the parsed JSON body", async () => {
+    const req = new Request("http://x/api", { method: "PUT", body: JSON.stringify({ a: 1 }) });
+    await expect(readJsonBody(req)).resolves.toEqual({ a: 1 });
+  });
+
+  it("throws HttpError(400) on malformed JSON", async () => {
+    const req = new Request("http://x/api", { method: "PUT", body: "{not json" });
+    await expect(readJsonBody(req)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("throws HttpError(400) on an empty body", async () => {
+    const req = new Request("http://x/api", { method: "PUT" });
+    await expect(readJsonBody(req)).rejects.toBeInstanceOf(HttpError);
   });
 });

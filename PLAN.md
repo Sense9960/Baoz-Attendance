@@ -255,7 +255,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **2. Database:** viết `schema.prisma`, chạy `npx prisma migrate dev --name init`, viết `seed.ts` tạo 4 user mẫu (mật khẩu in ra console khi seed).
 - [x] **3. Đăng nhập:** Auth.js Credentials + bcrypt, middleware chặn trang khi chưa đăng nhập, helper `requireRole()`.
 - [x] **4.0 Hợp đồng API (chung):** `src/lib/presence-contract.ts` — `presenceUpdateSchema`, `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`. Backend và UI chỉ nối với nhau qua file này.
-- [ ] **4. Logic trạng thái** `[backend]`: `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Thêm `GET /api/presence/me` (trả `MyPresence`, có `watcherCount`) cho trang `/me`. Viết test cho `presence.ts`.
+- [x] **4. Logic trạng thái** `[backend]`: `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Thêm `GET /api/presence/me` (trả `MyPresence`, có `watcherCount`) cho trang `/me`. Viết test cho `presence.ts`.
 - [x] **5. Giao diện** `[ui]` (làm song song với bước 4, dựa trên hợp đồng 4.0): trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn. Kèm `lib/status-meta.ts` (nhãn + màu).
 - [ ] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
 - [ ] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
@@ -346,3 +346,10 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 5: công tắc Ẩn dùng `<input type="checkbox" role="switch">` thay vì thêm shadcn Switch, để không thêm component mới.
 - Bước 5: ghi đè chiều cao `Button` (h-11/h-14) để vùng chạm >= 44px; `/me` không hiện giờ "từ".
 - Bước 6: thay phần `load` trong `src/components/PresenceBoard.tsx` bằng `usePresenceStream`.
+- Bước 4: PUT `/api/presence/me|[userId]` ghi đè cả trạng thái: không gửi `note` = xoá ghi chú, không gửi `minutes`/`until` = xoá hẹn giờ; chỉ `hidden` được giữ khi không gửi (trang `/me` luôn gửi đủ nên khớp).
+- Bước 4: `until` ở quá khứ hoặc bằng giờ hiện tại → 400 "Giờ hết hạn phải ở tương lai".
+- Bước 4: hết hạn được kiểm tra mỗi lần đọc (`getPresenceList`, `getPresenceCard`, `getMyPresence`) và đi qua `setPresence(defaultStatus)`: xoá ghi chú + hẹn giờ, giữ `hidden`.
+- Bước 4: user có `showStatus` nhưng chưa có dòng `PresenceStatus` → hiện `defaultStatus`, không ẩn, `updatedAt` = `createdAt`; đọc không tự tạo dòng.
+- Bước 4: `PUT /api/presence/[userId]` (ADMIN) trả `PresenceCard` như ADMIN thấy (bị che nếu ẩn), không trả `MyPresence` để không lộ `watcherCount` của người khác.
+- Bước 4: `GET /api/presence` sắp theo tên; thêm `readJsonBody()` vào `lib/http.ts` để JSON hỏng trả 400 thay vì 500.
+- Bước 4: chỗ nối bước 6/9 là `afterPresenceChange()` trong `presence.ts`; hai lần đọc đồng thời có thể cùng xử lý một trạng thái hết hạn (ghi trùng giá trị, vô hại) — bước 7/9 cần chống gửi push trùng.
