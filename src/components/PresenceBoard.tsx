@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BOARD_TEXT } from "@/lib/ui-text";
+import { canShowMeetingButton, requestForTarget } from "./meeting-logic";
+import { MeetingRequestButton } from "./MeetingRequestButton";
 import { StatusCard } from "./StatusCard";
+import { useMeetingRequests } from "./useMeetingRequests";
 import { usePresenceStream } from "./usePresenceStream";
 import { WatchButton } from "./WatchButton";
 import { canShowWatchButton, isWatching, pruneOverrides, type WatchOverrides } from "./watch-logic";
@@ -23,6 +26,7 @@ export function PresenceBoard({
   // Status editors already see their own state in the panel above the board.
   const cards = hideViewerCard && viewerId ? allCards.filter((c) => c.userId !== viewerId) : allCards;
   const [overrides, setOverrides] = useState<WatchOverrides>({});
+  const { requests, setRequests, refetch: refetchRequests } = useMeetingRequests();
 
   // Drop overrides once a card arrives carrying the same value.
   useEffect(() => {
@@ -77,12 +81,24 @@ export function PresenceBoard({
               key={card.userId}
               card={card}
               action={
-                canShowWatchButton(card, viewerId) ? (
-                  <WatchButton
-                    targetId={card.userId}
-                    watching={isWatching(card, overrides)}
-                    onOptimistic={setOverride}
-                  />
+                canShowWatchButton(card, viewerId) || canShowMeetingButton(card, viewerId) ? (
+                  <div className="flex flex-col gap-3">
+                    {canShowWatchButton(card, viewerId) && (
+                      <WatchButton
+                        targetId={card.userId}
+                        watching={isWatching(card, overrides)}
+                        onOptimistic={setOverride}
+                      />
+                    )}
+                    {canShowMeetingButton(card, viewerId) && (
+                      <MeetingRequestButton
+                        targetId={card.userId}
+                        request={requestForTarget(requests, card.userId)}
+                        setRequests={setRequests}
+                        refetch={refetchRequests}
+                      />
+                    )}
+                  </div>
                 ) : undefined
               }
             />

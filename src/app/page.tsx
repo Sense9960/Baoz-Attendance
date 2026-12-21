@@ -1,6 +1,7 @@
 import { Download, LogOut } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MeetingQueuePanel } from "@/components/MeetingQueuePanel";
 import { MyPresencePanel } from "@/components/MyPresencePanel";
 import { PresenceBoard } from "@/components/PresenceBoard";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ export default async function HomePage() {
       </header>
 
       {canEdit && <MyPresencePanel />}
+      {canEdit && <MeetingQueuePanel />}
 
       <PresenceBoard viewerId={user.id} hideViewerCard={canEdit} />
 

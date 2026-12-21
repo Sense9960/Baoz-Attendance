@@ -44,6 +44,36 @@ export const WATCH_TEXT = {
   installLink: "Xem cách cài",
 } as const;
 
+export const MEETING_TEXT = {
+  request: "Xin gặp",
+  reasonLabel: "Lý do (không bắt buộc)",
+  reasonPlaceholder: "Ví dụ: Cần chữ ký hợp đồng",
+  send: "Gửi",
+  update: "Cập nhật lý do",
+  edit: "Sửa lý do",
+  close: "Đóng",
+  cancel: "Huỷ",
+  sending: "Đang gửi…",
+  position: (n: number) => (n <= 1 ? "Bạn đang đứng đầu hàng chờ" : `Bạn đang thứ ${n} trong hàng chờ`),
+  yourReason: "Lý do",
+  error: "Không thực hiện được. Thử lại.",
+  notFound: "Không xin gặp được người này.",
+  queueTitle: "Người xin gặp",
+  queueEmpty: "Chưa có ai xin gặp",
+  queueLoadError: "Không tải được hàng chờ.",
+  queueRetry: "Thử lại",
+  invite: "Mời vào",
+  dismiss: "Bỏ qua",
+  noReason: "Không ghi lý do",
+  waited: (text: string) => `chờ ${text}`,
+  justNow: "vừa xin",
+  minutes: (n: number) => `${n} phút`,
+  hours: (h: number, m: number) => (m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`),
+  queueCount: (n: number) => `${n} người`,
+  inviteLabel: (name: string) => `Mời ${name} vào`,
+  dismissLabel: (name: string) => `Bỏ qua yêu cầu của ${name}`,
+} as const;
+
 export const ME_TEXT = {
   title: "Trạng thái của tôi",
   back: "Về bảng trạng thái",
