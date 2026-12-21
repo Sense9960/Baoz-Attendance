@@ -240,7 +240,7 @@ TZ="Asia/Ho_Chi_Minh"
 Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước nào xong thì tick.
 
 - [x] **1. Khởi tạo:** `create-next-app` (TS, Tailwind, App Router), cài shadcn/ui, Prisma, Zod, Vitest. Tạo `.env.example`. Database dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status` đã tạo sẵn), không cần Docker ở bước này.
-- [ ] **2. Database:** viết `schema.prisma`, chạy `npx prisma migrate dev --name init`, viết `seed.ts` tạo 4 user mẫu (mật khẩu in ra console khi seed).
+- [x] **2. Database:** viết `schema.prisma`, chạy `npx prisma migrate dev --name init`, viết `seed.ts` tạo 4 user mẫu (mật khẩu in ra console khi seed).
 - [ ] **3. Đăng nhập:** Auth.js Credentials + bcrypt, middleware chặn trang khi chưa đăng nhập, helper `requireRole()`.
 - [ ] **4. Logic trạng thái:** `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Viết test cho `presence.ts`.
 - [ ] **5. Giao diện:** trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn.
@@ -292,7 +292,12 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 1: không dùng thư mục `src/`, alias `@/*` trỏ về gốc repo — khớp cấu trúc thư mục ở trên.
 - Bước 1: `next dev` không bật Turbopack, cho chắc với SSE và `instrumentation.ts`.
 - Bước 1: nâng `@types/node` lên `^22` vì Vitest 5 yêu cầu (máy đang chạy Node 22).
-- Bước 1: Prisma 7 (`prisma` + `@prisma/client` 7.x) — bản mới nhất, PLAN không ghi phiên bản.
+- Bước 1: Prisma 7 (`prisma` + `@prisma/client` 7.x) — bản mới nhất, PLAN không ghi phiên bản. (Đổi ở bước 2, xem dưới.)
 - Bước 1: shadcn/ui khởi tạo bằng mặc định hiện tại (`base-nova`, màu nền neutral); `lib/utils.ts` dùng gói `cn`.
 - Bước 1: không chạy `prisma init` vì lệnh này đụng tới `.env`; schema sẽ viết tay ở bước 2.
 - Bước 1: script `npm test` chạy `vitest run --passWithNoTests` để qua khi chưa có test.
+- Bước 2: hạ về Prisma 6 (6.19) vì Prisma 7 bắt buộc driver adapter (`@prisma/adapter-pg`, `pg`), `prisma.config.ts` và `dotenv` — toàn thư viện ngoài PLAN. Prisma 6 tự đọc `.env`.
+- Bước 2: dùng `bcryptjs` (bcrypt viết bằng JS thuần) thay cho gói `bcrypt` native, để khỏi phải build native trên Windows và trong Docker. Băm/kiểm tra mật khẩu gom vào `lib/password.ts`.
+- Bước 2: thêm `tsx` (devDependency) để chạy `prisma/seed.ts`.
+- Bước 2: seed tạo `boss@congty.vn` (BOSS, `showStatus = true`, kèm 1 dòng `PresenceStatus` = AVAILABLE), `admin@congty.vn` (ADMIN), `nv1@congty.vn`, `nv2@congty.vn` (STAFF). Upsert theo email; mỗi lần seed sinh mật khẩu ngẫu nhiên mới và in bảng ra console.
+- Bước 2: `lib/db.ts` tạo sẵn ở bước này (Prisma client singleton trên `globalThis`).

@@ -15,12 +15,12 @@ Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
 - Dev dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status`); Docker Compose chỉ dùng từ bước 10
 - `npm run dev` — chạy dev server ở cổng 3000
 - `npm run lint` · `npm run typecheck` (tsc --noEmit) · `npm test` (Vitest)
-- `npx prisma migrate dev --name <tên>` · `npx prisma db seed`
+- `npx prisma migrate dev --name <tên>` (hoặc `npm run db:migrate`) · `npx prisma db seed` (hoặc `npm run db:seed`; in mật khẩu mới của 4 user mẫu ra console)
 - `npm run build` — build production (output: standalone)
 
 ## Cấu trúc thư mục
 - `app/`: các trang và route handler (`app/api/**/route.ts`)
-- `lib/`: toàn bộ logic nghiệp vụ: auth, db, bus, presence, push, scheduler, status-meta
+- `lib/`: toàn bộ logic nghiệp vụ: auth, db, password (bcryptjs), bus, presence, push, scheduler, status-meta
 - `components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`); `prisma/`: schema + seed; `public/sw.js`: service worker
 - Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.ts`
 

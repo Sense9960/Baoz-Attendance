@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BOSS
+  STAFF
+  ADMIN
+}
+
+enum Status {
+  AVAILABLE
+  BUSY
+  DND
+  AWAY
+  OFF
+}
+
+model User {
+  id            String             @id @default(cuid())
+  name          String
+  title         String? // e.g. "Giám đốc"
+  email         String             @unique
+  passwordHash  String
+  role          Role               @default(STAFF)
+  showStatus    Boolean            @default(false) // show a card on the home board
+  defaultStatus Status             @default(AVAILABLE)
+  createdAt     DateTime           @default(now())
+  presence      PresenceStatus?
+  watching      Watch[]            @relation("watcher")
+  watchedBy     Watch[]            @relation("target")
+  pushSubs      PushSubscription[]
+}
+
+// Current status only — no history table, every change overwrites this row.
+model PresenceStatus {
+  userId    String    @id
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    Status
+  note      String?   @db.VarChar(80)
+  until     DateTime? // when expired, falls back to User.defaultStatus
+  hidden    Boolean   @default(false)
+  updatedAt DateTime  @updatedAt
+}
+
+// "Notify me when available" — one-shot, deleted after the push is sent.
+model Watch {
+  watcherId String
+  targetId  String
+  createdAt DateTime @default(now())
+  watcher   User     @relation("watcher", fields: [watcherId], references: [id], onDelete: Cascade)
+  target    User     @relation("target", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@id([watcherId, targetId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
