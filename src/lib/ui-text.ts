@@ -55,3 +55,28 @@ export const ME_TEXT = {
   loading: "Đang tải…",
   retry: "Thử lại",
 } as const;
+
+export const INSTALL_TEXT = {
+  title: "Cài ứng dụng",
+  subtitle: "Thêm Office Status vào màn hình chính để mở nhanh và nhận thông báo.",
+  back: "Về bảng trạng thái",
+  link: "Cài ứng dụng lên điện thoại",
+  installed: "Đã cài xong ✓",
+  installedHint: "Bạn đang mở ứng dụng từ màn hình chính.",
+  iphone: {
+    title: "iPhone (Safari)",
+    steps: [
+      "Mở trang này bằng Safari.",
+      "Bấm nút Chia sẻ ở thanh dưới.",
+      "Chọn \"Thêm vào MH chính\", rồi bấm Thêm.",
+    ],
+  },
+  android: {
+    title: "Android (Chrome)",
+    steps: [
+      "Mở trang này bằng Chrome.",
+      "Bấm nút ⋮ ở góc trên bên phải.",
+      "Chọn \"Cài đặt ứng dụng\" hoặc \"Thêm vào màn hình chính\".",
+    ],
+  },
+} as const;

@@ -259,7 +259,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **5. Giao diện** `[ui]` (làm song song với bước 4, dựa trên hợp đồng 4.0): trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn. Kèm `lib/status-meta.ts` (nhãn + màu).
 - [ ] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
 - [ ] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
-- [ ] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
+- [x] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
 - [ ] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
 
@@ -353,3 +353,7 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 4: `PUT /api/presence/[userId]` (ADMIN) trả `PresenceCard` như ADMIN thấy (bị che nếu ẩn), không trả `MyPresence` để không lộ `watcherCount` của người khác.
 - Bước 4: `GET /api/presence` sắp theo tên; thêm `readJsonBody()` vào `lib/http.ts` để JSON hỏng trả 400 thay vì 500.
 - Bước 4: chỗ nối bước 6/9 là `afterPresenceChange()` trong `presence.ts`; hai lần đọc đồng thời có thể cùng xử lý một trạng thái hết hạn (ghi trùng giá trị, vô hại) — bước 7/9 cần chống gửi push trùng.
+- Bước 8: theme/background manifest cố định `#f1f5fa` (xấp xỉ nền sáng), chưa có theme tối riêng.
+- Bước 8: service worker chỉ đăng ký ở production; `sw.js` không có fetch handler nên không cache gì (kể cả `/api/*`).
+- Bước 8: `sw.js` đã có handler `push`/`notificationclick`, payload dự kiến `{title, body, url}`; bước 9 xác nhận định dạng.
+- Bước 8: thêm `apple-touch-icon.png` (180) vì iOS không dùng icon trong manifest; `/install` vẫn yêu cầu đăng nhập.

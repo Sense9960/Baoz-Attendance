@@ -1,11 +1,11 @@
-import { LogOut, SlidersHorizontal } from "lucide-react";
+import { Download, LogOut, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PresenceBoard } from "@/components/PresenceBoard";
 import { Button } from "@/components/ui/button";
 import { getSessionUser, signOut } from "@/lib/auth";
 import { hasRole, STATUS_EDITOR_ROLES } from "@/lib/auth/roles";
-import { BOARD_TEXT, COMMON_TEXT } from "@/lib/ui-text";
+import { BOARD_TEXT, COMMON_TEXT, INSTALL_TEXT } from "@/lib/ui-text";
 
 export default async function HomePage() {
   const user = await getSessionUser();
@@ -46,6 +46,18 @@ export default async function HomePage() {
       )}
 
       <PresenceBoard />
+
+      <footer className="mt-auto flex justify-center pt-2">
+        <Button
+          render={<Link href="/install" />}
+          nativeButton={false}
+          variant="ghost"
+          className="h-11 gap-2 text-sm text-muted-foreground"
+        >
+          <Download aria-hidden className="size-4" />
+          {INSTALL_TEXT.link}
+        </Button>
+      </footer>
     </main>
   );
 }
