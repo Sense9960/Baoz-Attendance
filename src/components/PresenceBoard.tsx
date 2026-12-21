@@ -12,8 +12,16 @@ import { WatchButton } from "./WatchButton";
 import { canShowWatchButton, isWatching, pruneOverrides, type WatchOverrides } from "./watch-logic";
 
 // Realtime board: GET /api/presence, then live updates over SSE (usePresenceStream).
-export function PresenceBoard({ viewerId }: { viewerId?: string }) {
-  const { cards, status, connected, reload } = usePresenceStream();
+export function PresenceBoard({
+  viewerId,
+  hideViewerCard = false,
+}: {
+  viewerId?: string;
+  hideViewerCard?: boolean;
+}) {
+  const { cards: allCards, status, connected, reload } = usePresenceStream();
+  // Status editors already see their own state in the panel above the board.
+  const cards = hideViewerCard && viewerId ? allCards.filter((c) => c.userId !== viewerId) : allCards;
   const [overrides, setOverrides] = useState<WatchOverrides>({});
 
   // Drop overrides once a card arrives carrying the same value.

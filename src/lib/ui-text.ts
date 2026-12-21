@@ -29,7 +29,6 @@ export const BOARD_TEXT = {
   retry: "Thử lại",
   since: "từ",
   until: "đến",
-  openMyPanel: "Đặt trạng thái của tôi",
 } as const;
 
 export const WATCH_TEXT = {

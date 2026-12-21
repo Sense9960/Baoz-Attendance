@@ -376,3 +376,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 9: bấm nút thì xin quyền + đăng ký push trước (cần thao tác người dùng) rồi mới POST watch; bị chặn quyền / trình duyệt không hỗ trợ / server chưa có khoá thì vẫn đăng ký, chỉ hiện một dòng gợi ý (iPhone kèm link `/install`).
 - Bước 9: thêm `GET /api/health` (không cần đăng nhập, `SELECT 1`, 503 khi DB lỗi) sớm hơn bước 10 vì PLAN có route này mà chưa bước nào làm.
 - Bước 9: cài `web-push` + `@types/web-push` (đã có trong tech stack của PLAN).
+- Bước 5 (chỉnh): bảng đặt trạng thái của BOSS/ADMIN chuyển ra trang `/`; `/me` chỉ còn redirect về `/`. Thẻ của chính người xem bị ẩn khỏi bảng (prop `hideViewerCard`) vì bảng đặt trạng thái đã hiển thị trạng thái đó.

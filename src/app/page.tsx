@@ -1,6 +1,7 @@
-import { Download, LogOut, SlidersHorizontal } from "lucide-react";
+import { Download, LogOut } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MyPresencePanel } from "@/components/MyPresencePanel";
 import { PresenceBoard } from "@/components/PresenceBoard";
 import { Button } from "@/components/ui/button";
 import { getSessionUser, signOut } from "@/lib/auth";
@@ -10,6 +11,8 @@ import { BOARD_TEXT, COMMON_TEXT, INSTALL_TEXT } from "@/lib/ui-text";
 export default async function HomePage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+
+  const canEdit = hasRole(user, STATUS_EDITOR_ROLES);
 
   async function signOutAction() {
     "use server";
@@ -38,14 +41,9 @@ export default async function HomePage() {
         </form>
       </header>
 
-      {hasRole(user, STATUS_EDITOR_ROLES) && (
-        <Button render={<Link href="/me" />} nativeButton={false} size="lg" className="h-12 gap-2 rounded-xl text-base shadow-sm">
-          <SlidersHorizontal aria-hidden className="size-5" />
-          {BOARD_TEXT.openMyPanel}
-        </Button>
-      )}
+      {canEdit && <MyPresencePanel />}
 
-      <PresenceBoard viewerId={user.id} />
+      <PresenceBoard viewerId={user.id} hideViewerCard={canEdit} />
 
       <footer className="mt-auto flex justify-center pt-2">
         <Button
