@@ -67,6 +67,7 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 ## Git
 - Mỗi bước trong PLAN.md là một commit: `step N: <tóm tắt>`.
 - Không bao giờ commit `.env`; luôn cập nhật `.env.example`.
+- Sau mỗi commit `step N` tự `git push origin main` (không cần hỏi). Force-push / viết lại lịch sử thì phải hỏi trước.
 
 ## Ngoài phạm vi
 Hàng chờ "Xin gặp", đồng bộ lịch Outlook/Google, cảm biến và

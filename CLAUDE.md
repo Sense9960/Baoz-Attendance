@@ -46,9 +46,13 @@ và "Tiêu chí nghiệm thu" của PLAN.md.
 
 Đầu mỗi phiên mới: đọc PROGRESS.md trước để biết đang dừng ở đâu.
 
+## Push lên GitHub
+- Sau mỗi commit `step N` (lint + typecheck + test đã qua), tự `git push origin main`, không cần hỏi.
+- Không bao giờ push `.env` hoặc secret; chỉ push commit của mình (không dùng `git add -A`).
+
 ## Chỉ dừng lại hỏi trong đúng các trường hợp này
 - Cần xoá dữ liệu thật hoặc reset database (`prisma migrate reset`, drop bảng).
-- Cần push lên remote.
+- Cần force-push hoặc viết lại lịch sử git trên remote (push thường thì KHÔNG cần hỏi).
 - Cần mật khẩu, secret, hoặc thứ chỉ tôi mới có (tài khoản, khoá API).
 - Cần làm việc nằm trong mục "Ngoài phạm vi" của PLAN.md.
 
