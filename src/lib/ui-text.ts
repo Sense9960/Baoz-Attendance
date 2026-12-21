@@ -23,6 +23,7 @@ export const COMMON_TEXT = {
 export const BOARD_TEXT = {
   title: "Trạng thái văn phòng",
   loading: "Đang tải…",
+  reconnecting: "Mất kết nối, đang thử lại…",
   empty: "Chưa có ai hiển thị trạng thái.",
   loadError: "Không tải được dữ liệu. Thử lại",
   retry: "Thử lại",
@@ -53,6 +54,7 @@ export const ME_TEXT = {
   forbidden: "Bạn không có quyền đổi trạng thái.",
   loadError: "Không tải được trạng thái của bạn.",
   loading: "Đang tải…",
+  reconnecting: "Mất kết nối, đang thử lại…",
   retry: "Thử lại",
 } as const;
 
