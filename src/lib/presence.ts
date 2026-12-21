@@ -104,8 +104,52 @@ async function afterPresenceChange(change: PresenceChange): Promise<void> {
   }
 }
 
-function isExpired(state: PresenceState | null, now: Date): boolean {
+function isExpired(state: Pick<PresenceState, "until"> | null, now: Date): boolean {
   return state?.until != null && state.until.getTime() <= now.getTime();
+}
+
+// Reverts `userId` to its defaultStatus (note + timer cleared, hidden kept) through
+// setPresence(), but only if its `until` is STILL due when re-read here. Shared by
+// expiry-on-read and the scheduler, so a row handled by one is skipped by the other.
+// Returns null when there was nothing to do.
+export async function expirePresenceIfDue(userId: string, now: Date = new Date()): Promise<PresenceChange | null> {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { defaultStatus: true, presence: { select: { until: true } } },
+  });
+  if (!user || !isExpired(user.presence, now)) return null;
+  return setPresence(userId, { status: user.defaultStatus, note: null }, now);
+}
+
+// User ids whose `until` is due (scheduler). Read-only.
+export async function findExpiredPresenceUserIds(now: Date = new Date()): Promise<string[]> {
+  const rows = await db.presenceStatus.findMany({ where: { until: { lte: now } }, select: { userId: true } });
+  return rows.map((r) => r.userId);
+}
+
+// User ids with a PresenceStatus row that is not OFF and was last changed before
+// `cutoff` (today's AUTO_OFF_TIME). A status set after the cutoff is left alone. Read-only.
+export async function findAutoOffUserIds(cutoff: Date): Promise<string[]> {
+  const rows = await db.presenceStatus.findMany({
+    where: { status: { not: "OFF" }, updatedAt: { lt: cutoff } },
+    select: { userId: true },
+  });
+  return rows.map((r) => r.userId);
+}
+
+// Sets `userId` to OFF (note + timer cleared, hidden kept) through setPresence(), if it
+// is still not OFF and unchanged since `cutoff` when re-read here. Null = skipped.
+export async function autoOffPresenceIfDue(
+  userId: string,
+  cutoff: Date,
+  now: Date = new Date(),
+): Promise<PresenceChange | null> {
+  const row = await db.presenceStatus.findUnique({
+    where: { userId },
+    select: { status: true, updatedAt: true },
+  });
+  if (!row || row.status === "OFF" || row.updatedAt.getTime() >= cutoff.getTime()) return null;
+  return setPresence(userId, { status: "OFF", note: null }, now);
 }
 
 // State of a user after applying expiry. An expired `until` reverts to the user's
@@ -113,8 +157,11 @@ function isExpired(state: PresenceState | null, now: Date): boolean {
 // No row yet → defaultStatus, visible, updatedAt = the user's createdAt.
 async function resolveState(user: UserCardRow, now: Date): Promise<PresenceState> {
   if (isExpired(user.presence, now)) {
-    const change = await setPresence(user.id, { status: user.defaultStatus, note: null }, now);
-    return change.current;
+    const change = await expirePresenceIfDue(user.id, now);
+    if (change) return change.current;
+    // Someone else (scheduler or a parallel read) already handled it: read the fresh row.
+    const fresh = await db.presenceStatus.findUnique({ where: { userId: user.id }, select: presenceSelect });
+    if (fresh) return fresh;
   }
   return (
     user.presence ?? {

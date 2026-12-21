@@ -26,8 +26,9 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - `src/lib/`: toàn bộ logic nghiệp vụ, chia theo phần:
   - `lib/auth/`: `index.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`) · `config.ts` (Edge-safe, dùng trong middleware) · `credentials.ts` · `password.ts` (bcryptjs) · `roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `redirect.ts`
   - `lib/presence-contract.ts`: hợp đồng chung backend ↔ UI (Zod `presenceUpdateSchema`, type `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`); chỉ đổi khi cả hai bên biết
-  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · sau này: `push.ts`, `scheduler.ts`
+  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · `lib/scheduler.ts` (interval 30 giây: hết hạn `until` + `AUTO_OFF_TIME`) · sau này: `push.ts`
 - `src/components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`)
+- `src/instrumentation.ts`: khởi động scheduler khi server chạy (chỉ runtime nodejs)
 - `src/middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
 - `src/types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
 - Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.mts`

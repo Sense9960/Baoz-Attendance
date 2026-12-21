@@ -258,7 +258,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **4. Logic trạng thái** `[backend]`: `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Thêm `GET /api/presence/me` (trả `MyPresence`, có `watcherCount`) cho trang `/me`. Viết test cho `presence.ts`.
 - [x] **5. Giao diện** `[ui]` (làm song song với bước 4, dựa trên hợp đồng 4.0): trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn. Kèm `lib/status-meta.ts` (nhãn + màu).
 - [x] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
-- [ ] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
+- [x] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
 - [x] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
 - [ ] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
@@ -362,3 +362,8 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 6: mỗi kết nối xử lý tin theo hàng đợi để `update` đúng thứ tự; mở stream gửi `retry: 3000` rồi `snapshot`; `ping` 25 giây/lần; snapshot lỗi thì đóng stream để EventSource tự nối lại.
 - Bước 6: client giữ thẻ mới hơn theo `updatedAt`; `connected` ban đầu là true để dòng "Mất kết nối" không chớp; EventSource đóng hẳn (vd. hết phiên) thì tự mở lại sau 5 giây; tab hiện lại thì gọi lại `GET /api/presence`.
 - Bước 6: lỗi listener của bus chỉ ghi `err.message`, không làm hỏng `setPresence()`.
+- Bước 7: scheduler (`lib/scheduler.ts`, chạy từ `instrumentation.ts` chỉ ở runtime nodejs) gọi helper trong `presence.ts` → `setPresence()`, nên SSE/push như đổi tay; helper đọc lại dòng trước khi ghi để không xử lý trùng với hết-hạn-khi-đọc.
+- Bước 7: mỗi lượt (30 giây, chạy 1 lượt ngay khi khởi động, không chạy chồng, không ném lỗi) làm tự-về-OFF trước rồi mới tới hết hạn `until`.
+- Bước 7: tự về OFF chỉ đổi dòng chưa OFF và có `updatedAt` trước mốc `AUTO_OFF_TIME` hôm nay; ai đổi sau mốc (làm muộn) thì giữ; xoá ghi chú + hẹn giờ, giữ `hidden`.
+- Bước 7: ngày đã tự về OFF lưu trong bộ nhớ; restart sau 19:00 chạy lại 1 lần nhưng vô hại; lỗi DB thì lượt sau thử lại.
+- Bước 7: `AUTO_OFF_TIME` dạng `HH:mm`, luôn tính theo Asia/Ho_Chi_Minh bằng `Intl` (không phụ thuộc TZ server); trống = 19:00; sai định dạng = cảnh báo 1 lần và tắt tự về OFF.
