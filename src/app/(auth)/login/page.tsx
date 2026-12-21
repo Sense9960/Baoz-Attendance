@@ -1,3 +1,4 @@
+import { Card, CardContent } from "@/components/ui/card";
 import { safeCallbackPath } from "@/lib/auth/redirect";
 import { LOGIN_TEXT } from "@/lib/ui-text";
 import { LoginForm } from "./login-form";
@@ -20,9 +21,11 @@ export default async function LoginPage({
           <p className="text-sm text-muted-foreground">{LOGIN_TEXT.subtitle}</p>
         </div>
       </div>
-      <div className="rounded-2xl border bg-card p-5 shadow-sm">
-        <LoginForm callbackUrl={safeCallbackPath(callbackUrl)} />
-      </div>
+      <Card className="rounded-2xl py-5 shadow-sm">
+        <CardContent className="px-5">
+          <LoginForm callbackUrl={safeCallbackPath(callbackUrl)} />
+        </CardContent>
+      </Card>
     </main>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PresenceCard } from "@/lib/presence-contract";
 import { BOARD_TEXT } from "@/lib/ui-text";
 import { apiJson } from "./api-client";
@@ -31,26 +34,32 @@ export function PresenceBoard() {
   }, [load]);
 
   if (state.kind === "loading") {
-    return <div className="flex flex-col gap-3" aria-busy="true">
-        <p className="sr-only">{BOARD_TEXT.loading}</p>
-        <div className="h-40 animate-pulse rounded-2xl bg-card/70" />
-        <div className="h-40 animate-pulse rounded-2xl bg-card/70" />
-      </div>;
-  }
-
-  if (state.kind === "error") {
     return (
-      <div className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4" role="alert">
-        <p className="text-sm text-destructive">{BOARD_TEXT.loadError}</p>
-        <Button variant="outline" className="h-11 px-4" onClick={() => void load()}>
-          {BOARD_TEXT.retry}
-        </Button>
+      <div className="flex flex-col gap-3" aria-busy="true">
+        <p className="sr-only">{BOARD_TEXT.loading}</p>
+        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-40 rounded-2xl" />
       </div>
     );
   }
 
+  if (state.kind === "error") {
+    return (
+      <Alert variant="destructive" className="flex flex-col items-start gap-2 rounded-2xl p-4">
+        <AlertDescription className="text-destructive">{BOARD_TEXT.loadError}</AlertDescription>
+        <Button variant="outline" className="h-11 px-4" onClick={() => void load()}>
+          {BOARD_TEXT.retry}
+        </Button>
+      </Alert>
+    );
+  }
+
   if (state.cards.length === 0) {
-    return <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">{BOARD_TEXT.empty}</p>;
+    return (
+      <Card className="items-center rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground ring-0">
+        {BOARD_TEXT.empty}
+      </Card>
+    );
   }
 
   return (

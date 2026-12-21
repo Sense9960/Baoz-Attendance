@@ -1,5 +1,8 @@
 import { Clock } from "lucide-react";
 import type { ReactNode } from "react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { PresenceCard } from "@/lib/presence-contract";
 import { getStatusMeta } from "@/lib/status-meta";
 import { BOARD_TEXT } from "@/lib/ui-text";
@@ -21,56 +24,52 @@ export function StatusCard({ card, action }: Props) {
   const meta = getStatusMeta(card.status);
 
   return (
-    <article
-      className={cn(
-        "flex flex-col gap-4 rounded-2xl border bg-card p-4 text-card-foreground shadow-sm",
-        hidden && "border-dashed bg-card/60 shadow-none",
-      )}
+    <Card
+      className={cn("gap-4 rounded-2xl p-4 shadow-sm", hidden && "border border-dashed bg-card/60 shadow-none ring-0")}
     >
-      <header className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold",
-            hidden ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
-          )}
-        >
-          {initial(card.name)}
-        </span>
+      <CardHeader className="flex items-center gap-3 p-0">
+        <Avatar aria-hidden className="size-11">
+          <AvatarFallback
+            className={cn(
+              "text-lg font-semibold",
+              hidden ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
+            )}
+          >
+            {initial(card.name)}
+          </AvatarFallback>
+        </Avatar>
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold leading-tight">{card.name}</h2>
-          {card.title && <p className="truncate text-sm text-muted-foreground">{card.title}</p>}
+          <CardTitle className="truncate text-base font-semibold">
+            <h2 className="truncate">{card.name}</h2>
+          </CardTitle>
+          {card.title && <CardDescription className="truncate">{card.title}</CardDescription>}
         </div>
-      </header>
+      </CardHeader>
 
-      <div
-        className={cn(
-          "inline-flex w-fit items-center gap-2.5 rounded-full px-4 py-2 text-lg font-semibold",
-          meta.pill,
-          hidden && "px-0",
+      <CardContent className="flex flex-col gap-4 p-0">
+        <Badge className={cn("h-auto gap-2.5 px-4 py-2 text-lg font-semibold", meta.pill, hidden && "px-0")}>
+          <span aria-hidden className={cn("size-3 shrink-0 rounded-full", meta.dot)} />
+          {meta.label}
+        </Badge>
+
+        {!hidden && card.note && (
+          <blockquote className="line-clamp-2 border-l-2 border-primary/30 pl-3 text-sm italic text-foreground/80">
+            {card.note}
+          </blockquote>
         )}
-      >
-        <span aria-hidden className={cn("size-3 shrink-0 rounded-full", meta.dot)} />
-        <span>{meta.label}</span>
-      </div>
 
-      {!hidden && card.note && (
-        <blockquote className="line-clamp-2 border-l-2 border-primary/30 pl-3 text-sm italic text-foreground/80">
-          {card.note}
-        </blockquote>
-      )}
+        {!hidden && (
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Clock aria-hidden className="size-4 shrink-0" />
+            <span>
+              {BOARD_TEXT.since} {formatTime(card.updatedAt)}
+              {card.until && ` · ${BOARD_TEXT.until} ${formatTime(card.until)}`}
+            </span>
+          </p>
+        )}
 
-      {!hidden && (
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Clock aria-hidden className="size-4 shrink-0" />
-          <span>
-            {BOARD_TEXT.since} {formatTime(card.updatedAt)}
-            {card.until && ` · ${BOARD_TEXT.until} ${formatTime(card.until)}`}
-          </span>
-        </p>
-      )}
-
-      {action}
-    </article>
+        {action}
+      </CardContent>
+    </Card>
   );
 }

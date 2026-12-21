@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { LOGIN_TEXT } from "@/lib/ui-text";
 import { loginAction, type LoginState } from "./actions";
 
-const inputClass =
-  "h-12 rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+const inputClass = "h-12 rounded-xl bg-background px-3";
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
@@ -15,26 +17,27 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {LOGIN_TEXT.email}
-        <input name="email" type="email" autoComplete="username" required className={inputClass} />
-      </label>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="email">{LOGIN_TEXT.email}</Label>
+        <Input id="email" name="email" type="email" autoComplete="username" required className={inputClass} />
+      </div>
 
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {LOGIN_TEXT.password}
-        <input
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="password">{LOGIN_TEXT.password}</Label>
+        <Input
+          id="password"
           name="password"
           type="password"
           autoComplete="current-password"
           required
           className={inputClass}
         />
-      </label>
+      </div>
 
       {state.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
+        <Alert variant="destructive" className="border-0 bg-transparent p-0">
+          <AlertDescription className="text-destructive">{state.error}</AlertDescription>
+        </Alert>
       ) : null}
 
       <Button type="submit" size="lg" disabled={pending} className="h-12 rounded-xl text-base">
