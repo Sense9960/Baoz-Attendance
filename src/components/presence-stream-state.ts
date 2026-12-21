@@ -64,12 +64,23 @@ export function presenceStreamReducer(state: PresenceStreamState, action: Presen
       if (action.event.type === "snapshot") {
         return { status: "ready", connected: true, cards: applyCardList(state.cards, action.event.cards) };
       }
-      return { ...state, cards: applyCardUpdate(state.cards, action.event.card) };
+      if (action.event.type === "update") {
+        return { ...state, cards: applyCardUpdate(state.cards, action.event.card) };
+      }
+      // `meeting`: the board is unchanged; the hook bumps meetingVersion instead.
+      return state;
     case "connected":
       return state.connected ? state : { ...state, connected: true };
     case "disconnected":
       return state.connected ? { ...state, connected: false } : state;
   }
+}
+
+// Whether an SSE event should bump the hook's `meetingVersion` (= "refetch the Xin gặp
+// data"): every `meeting` event, and a `snapshot` after the first one (a reconnect, so
+// `meeting` events may have been missed meanwhile).
+export function bumpsMeetingVersion(event: PresenceEvent, hadSnapshot: boolean): boolean {
+  return event.type === "meeting" || (event.type === "snapshot" && hadSnapshot);
 }
 
 // Parses the `data` of an SSE message; null when it is not a PresenceEvent.
@@ -79,6 +90,9 @@ export function parsePresenceEvent(data: string): PresenceEvent | null {
     if (value?.type === "snapshot" && Array.isArray(value.cards)) return value as PresenceEvent;
     if (value?.type === "update" && value.card && typeof value.card.userId === "string") {
       return value as PresenceEvent;
+    }
+    if (value?.type === "meeting" && typeof value.targetId === "string") {
+      return { type: "meeting", targetId: value.targetId };
     }
   } catch {
     // not JSON

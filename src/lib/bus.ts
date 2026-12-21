@@ -1,4 +1,4 @@
-// In-process event bus for presence changes (one Node server is enough for the MVP).
+// In-process event bus for presence and "Xin gặp" queue changes (one Node server is enough for the MVP).
 // Singleton on globalThis so dev hot-reload keeps one emitter shared by every module copy.
 // The payload carries only ids/flags, never a card: each SSE connection builds its own
 // card per viewer with getPresenceCard(), so hidden masking stays per-viewer on the server.
@@ -12,6 +12,17 @@ export type PresenceChangedEvent = {
 export type PresenceChangeListener = (event: PresenceChangedEvent) => void | Promise<void>;
 
 const PRESENCE_CHANGED = "presence:changed";
+const MEETING_CHANGED = "meeting:changed";
+
+// The "Xin gặp" queue of `targetId` changed. `userIds` = who may hear about it (the
+// target + everyone who has or just had a request in that queue). Ids only: no names,
+// no reasons, and streams never forward `userIds` to the client.
+export type MeetingChangedEvent = {
+  targetId: string;
+  userIds: string[];
+};
+
+export type MeetingChangeListener = (event: MeetingChangedEvent) => void | Promise<void>;
 
 // One listener per open SSE connection; well above the size of one office.
 export const MAX_BUS_LISTENERS = 1000;
@@ -33,7 +44,28 @@ export function publishPresenceChange(event: PresenceChangedEvent): void {
 // Subscribes `listener`; returns an idempotent unsubscribe. A listener that throws or
 // rejects is isolated (logged, no payload) so it never breaks setPresence() or other listeners.
 export function onPresenceChange(listener: PresenceChangeListener): () => void {
-  const wrapped = (event: PresenceChangedEvent) => {
+  return subscribe(PRESENCE_CHANGED, listener);
+}
+
+export function presenceListenerCount(): number {
+  return bus.listenerCount(PRESENCE_CHANGED);
+}
+
+export function publishMeetingChange(event: MeetingChangedEvent): void {
+  bus.emit(MEETING_CHANGED, event);
+}
+
+// Same isolation and idempotent unsubscribe as onPresenceChange().
+export function onMeetingChange(listener: MeetingChangeListener): () => void {
+  return subscribe(MEETING_CHANGED, listener);
+}
+
+export function meetingListenerCount(): number {
+  return bus.listenerCount(MEETING_CHANGED);
+}
+
+function subscribe<E>(eventName: string, listener: (event: E) => void | Promise<void>): () => void {
+  const wrapped = (event: E) => {
     try {
       const result = listener(event);
       if (result instanceof Promise) result.catch(logListenerError);
@@ -41,17 +73,13 @@ export function onPresenceChange(listener: PresenceChangeListener): () => void {
       logListenerError(err);
     }
   };
-  bus.on(PRESENCE_CHANGED, wrapped);
+  bus.on(eventName, wrapped);
   let active = true;
   return () => {
     if (!active) return;
     active = false;
-    bus.off(PRESENCE_CHANGED, wrapped);
+    bus.off(eventName, wrapped);
   };
-}
-
-export function presenceListenerCount(): number {
-  return bus.listenerCount(PRESENCE_CHANGED);
 }
 
 function logListenerError(err: unknown): void {

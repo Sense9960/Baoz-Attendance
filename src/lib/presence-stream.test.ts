@@ -6,7 +6,7 @@ const getPresenceList = vi.hoisted(() => vi.fn(async () => [] as PresenceCard[])
 const getPresenceCard = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/presence", () => ({ getPresenceList, getPresenceCard }));
 
-import { presenceListenerCount, publishPresenceChange } from "./bus";
+import { meetingListenerCount, presenceListenerCount, publishMeetingChange, publishPresenceChange } from "./bus";
 import { createPresenceStream, formatPresenceEvent, formatSseEvent, PING_INTERVAL_MS } from "./presence-stream";
 
 afterEach(() => {
@@ -83,5 +83,37 @@ describe("createPresenceStream", () => {
     ac.abort();
     createPresenceStream({ viewerId: "nv1", signal: ac.signal });
     expect(presenceListenerCount()).toBe(before);
+  });
+
+  it("forwards a meeting change only to viewers listed in userIds, without the list", async () => {
+    getPresenceCard.mockResolvedValue({ userId: "boss" });
+    const acIn = new AbortController();
+    const acOut = new AbortController();
+    const inside = createPresenceStream({ viewerId: "nv1", signal: acIn.signal });
+    const outside = createPresenceStream({ viewerId: "nv9", signal: acOut.signal });
+    await readText(inside, "event: snapshot");
+    await readText(outside, "event: snapshot");
+
+    publishMeetingChange({ targetId: "boss", userIds: ["boss", "nv1"] });
+    publishPresenceChange({ userId: "boss", showStatus: true });
+
+    expect(await readText(inside, "event: meeting")).toBe(
+      'event: meeting\ndata: {"type":"meeting","targetId":"boss"}\n\n',
+    );
+    // The outsider's next message is the presence update, not the meeting event.
+    const text = await readText(outside, "event: update");
+    expect(text).not.toContain("meeting");
+    acIn.abort();
+    acOut.abort();
+  });
+
+  it("subscribes to meeting changes and unsubscribes on abort", async () => {
+    const before = meetingListenerCount();
+    const ac = new AbortController();
+    const stream = createPresenceStream({ viewerId: "nv1", signal: ac.signal });
+    await readText(stream, "event: snapshot");
+    expect(meetingListenerCount()).toBe(before + 1);
+    ac.abort();
+    expect(meetingListenerCount()).toBe(before);
   });
 });

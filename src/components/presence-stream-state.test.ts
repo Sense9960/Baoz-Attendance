@@ -3,6 +3,7 @@ import type { PresenceCard } from "@/lib/presence-contract";
 import {
   applyCardList,
   applyCardUpdate,
+  bumpsMeetingVersion,
   initialPresenceStreamState,
   parsePresenceEvent,
   presenceStreamReducer,
@@ -101,6 +102,10 @@ describe("presenceStreamReducer", () => {
     expect(s.cards[0]!.status).toBe("BUSY");
   });
 
+  it("meeting → state unchanged (the hook notifies the meeting views instead)", () => {
+    expect(presenceStreamReducer(ready, { type: "event", event: { type: "meeting", targetId: "a" } })).toBe(ready);
+  });
+
   it("disconnected / connected toggle the flag", () => {
     const down = presenceStreamReducer(ready, { type: "disconnected" });
     expect(down.connected).toBe(false);
@@ -115,10 +120,27 @@ describe("parsePresenceEvent", () => {
     expect(parsePresenceEvent(JSON.stringify({ type: "update", card: card("a") }))?.type).toBe("update");
   });
 
+  it("parses a meeting payload, keeping only type + targetId", () => {
+    expect(parsePresenceEvent(JSON.stringify({ type: "meeting", targetId: "boss", extra: 1 }))).toEqual({
+      type: "meeting",
+      targetId: "boss",
+    });
+    expect(parsePresenceEvent(JSON.stringify({ type: "meeting" }))).toBeNull();
+  });
+
   it("returns null for junk", () => {
     expect(parsePresenceEvent("not json")).toBeNull();
     expect(parsePresenceEvent("{}")).toBeNull();
     expect(parsePresenceEvent("null")).toBeNull();
     expect(parsePresenceEvent(JSON.stringify({ type: "update" }))).toBeNull();
+  });
+});
+
+describe("bumpsMeetingVersion", () => {
+  it("fires on every meeting event and on a reconnect snapshot only", () => {
+    expect(bumpsMeetingVersion({ type: "meeting", targetId: "a" }, false)).toBe(true);
+    expect(bumpsMeetingVersion({ type: "snapshot", cards: [] }, false)).toBe(false);
+    expect(bumpsMeetingVersion({ type: "snapshot", cards: [] }, true)).toBe(true);
+    expect(bumpsMeetingVersion({ type: "update", card: card("a") }, true)).toBe(false);
   });
 });

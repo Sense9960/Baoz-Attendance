@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { errorResponse, HttpError, readJsonBody } from "./http";
+import { errorResponse, HttpError, readJsonBody, readOptionalJsonBody } from "./http";
 
 describe("errorResponse", () => {
   it("uses the status of an HttpError", async () => {
@@ -38,5 +38,22 @@ describe("readJsonBody", () => {
   it("throws HttpError(400) on an empty body", async () => {
     const req = new Request("http://x/api", { method: "PUT" });
     await expect(readJsonBody(req)).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe("readOptionalJsonBody", () => {
+  it("returns {} for an empty or blank body", async () => {
+    await expect(readOptionalJsonBody(new Request("http://x/api", { method: "POST" }))).resolves.toEqual({});
+    await expect(readOptionalJsonBody(new Request("http://x/api", { method: "POST", body: "  " }))).resolves.toEqual({});
+  });
+
+  it("returns the parsed JSON body", async () => {
+    const req = new Request("http://x/api", { method: "POST", body: JSON.stringify({ reason: "a" }) });
+    await expect(readOptionalJsonBody(req)).resolves.toEqual({ reason: "a" });
+  });
+
+  it("throws HttpError(400) on malformed JSON", async () => {
+    const req = new Request("http://x/api", { method: "POST", body: "{not json" });
+    await expect(readOptionalJsonBody(req)).rejects.toMatchObject({ status: 400 });
   });
 });

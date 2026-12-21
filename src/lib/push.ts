@@ -1,4 +1,4 @@
-// Web Push (VAPID) for "Báo khi rảnh". Server-only.
+// Web Push (VAPID) for "Báo khi rảnh" and "Xin gặp" invites. Server-only.
 // VAPID keys come from env and are read lazily; when they are missing or invalid,
 // push is a no-op (one warning, never throws) so the rest of the app keeps working.
 // Privacy: never log endpoints, user ids, names or payloads — only status codes.
@@ -7,11 +7,14 @@ import { db } from "@/lib/db";
 import type { PushPayload, pushSubscriptionSchema } from "@/lib/presence-contract";
 import type { z } from "zod";
 
-// Vietnamese text of the "Báo khi rảnh" notification (server-side, so not in ui-text.ts).
-// Never includes the note: a hidden target's notification says only "đang rảnh".
+// Vietnamese text of the Web Push notifications (server-side, so not in ui-text.ts).
+// "Báo khi rảnh" never includes the note: a hidden target's notification says only "đang rảnh".
+// "Xin gặp" invite never includes the request's reason.
 export const PUSH_TEXT = {
   availableTitle: (name: string) => `${name} đang rảnh`,
   availableBody: "Bấm để xem trạng thái",
+  meetingInviteTitle: (name: string) => `${name} mời bạn vào`,
+  meetingInviteBody: (name: string) => `Đến lượt bạn gặp ${name}`,
   url: "/",
 } as const;
 

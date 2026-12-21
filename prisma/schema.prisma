@@ -35,6 +35,8 @@ model User {
   watching      Watch[]            @relation("watcher")
   watchedBy     Watch[]            @relation("target")
   pushSubs      PushSubscription[]
+  meetingsAsked MeetingRequest[]   @relation("meetingRequester")
+  meetingQueue  MeetingRequest[]   @relation("meetingTarget")
 }
 
 // Current status only — no history table, every change overwrites this row.
@@ -67,4 +69,19 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
+}
+
+// "Xin gặp" — one pending request per (requester, target); deleted on invite, dismiss
+// or cancel. No history is kept.
+model MeetingRequest {
+  id          String   @id @default(cuid())
+  requesterId String
+  targetId    String
+  reason      String?  @db.VarChar(120)
+  createdAt   DateTime @default(now())
+  requester   User     @relation("meetingRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target      User     @relation("meetingTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, targetId])
+  @@index([targetId, createdAt])
 }

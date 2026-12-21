@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bus, MAX_BUS_LISTENERS, onPresenceChange, presenceListenerCount, publishPresenceChange } from "./bus";
+import {
+  bus,
+  MAX_BUS_LISTENERS,
+  meetingListenerCount,
+  onMeetingChange,
+  onPresenceChange,
+  presenceListenerCount,
+  publishMeetingChange,
+  publishPresenceChange,
+} from "./bus";
 
 const unsubs: (() => void)[] = [];
 afterEach(() => {
@@ -66,5 +75,27 @@ describe("bus", () => {
     subscribe(listener);
     reloaded.publishPresenceChange({ userId: "boss", showStatus: false });
     expect(listener).toHaveBeenCalledWith({ userId: "boss", showStatus: false });
+  });
+
+  it("keeps meeting and presence channels separate, with isolated listeners", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const before = meetingListenerCount();
+    const presence = vi.fn();
+    const meeting = vi.fn();
+    subscribe(presence);
+    const unsubA = onMeetingChange(() => {
+      throw new Error("boom");
+    });
+    const unsubB = onMeetingChange(meeting);
+    unsubs.push(unsubA, unsubB);
+    expect(meetingListenerCount()).toBe(before + 2);
+
+    publishMeetingChange({ targetId: "boss", userIds: ["boss", "nv1"] });
+    expect(meeting).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv1"] });
+    expect(presence).not.toHaveBeenCalled();
+
+    unsubB();
+    unsubB();
+    expect(meetingListenerCount()).toBe(before + 1);
   });
 });

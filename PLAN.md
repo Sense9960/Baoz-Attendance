@@ -262,6 +262,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
 - [x] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
+- [x] **11. Xin gặp** (thêm theo yêu cầu 2026-12-21) `[backend]` + `[ui]`: bảng `MeetingRequest` (mỗi người 1 yêu cầu đang chờ / sếp, không lưu lịch sử), route `/api/meeting*`, SSE `meeting`; nhân viên bấm "Xin gặp" (kèm lý do tuỳ chọn), thấy mình đang thứ mấy, huỷ được; sếp thấy hàng chờ có tên, ai xin trước lên trước, bấm "Mời vào" (gửi push cho người đó) hoặc "Bỏ qua".
 
 ## Tiêu chí nghiệm thu
 
@@ -377,3 +378,10 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 9: thêm `GET /api/health` (không cần đăng nhập, `SELECT 1`, 503 khi DB lỗi) sớm hơn bước 10 vì PLAN có route này mà chưa bước nào làm.
 - Bước 9: cài `web-push` + `@types/web-push` (đã có trong tech stack của PLAN).
 - Bước 5 (chỉnh): bảng đặt trạng thái của BOSS/ADMIN chuyển ra trang `/`; `/me` chỉ còn redirect về `/`. Thẻ của chính người xem bị ẩn khỏi bảng (prop `hideViewerCard`) vì bảng đặt trạng thái đã hiển thị trạng thái đó.
+- Bước 11: người dùng duyệt làm hàng chờ "Xin gặp" dù PLAN để ngoài phạm vi (2026-12-21); mục "Ngoài phạm vi" giữ nguyên chữ theo CLAUDE.md, bước 11 là ngoại lệ đã duyệt. Báo khi rảnh vẫn tách riêng.
+- Bước 11: chỉ xin gặp được người đang hiện trên bảng VÀ có role BOSS/ADMIN (khác thì 404), để hàng chờ nào cũng có người quản lý.
+- Bước 11: xin gặp lại thì chỉ thay lý do (gửi rỗng = xoá lý do), giữ `createdAt` nên giữ chỗ; thứ tự hàng = `createdAt` tăng dần, trùng thì theo `id`; `position` = số người đứng trước + 1.
+- Bước 11: "Mời vào"/"Bỏ qua" xoá bằng `deleteMany(id, targetId)`, xoá 0 dòng = 404, nên mời 2 lần cùng lúc chỉ gửi push 1 lần; push mời không bao giờ kèm lý do.
+- Bước 11: SSE `meeting` chỉ gửi cho sếp và những người đang/vừa có yêu cầu trong hàng, không kèm tên hay lý do; client nhận thì gọi `notifyMeetingChanged()` để tải lại (snapshot sau reconnect cũng gọi).
+- Bước 11: body POST rỗng được coi là `{}` (`readOptionalJsonBody()` trong `lib/http.ts`); chữ push Xin gặp ở `PUSH_TEXT` (server).
+- Phím tắt (theo yêu cầu 2026-12-21): bảng trạng thái của sếp nhận phím 1–5 theo thứ tự nút; bỏ qua khi đang gõ trong ô nhập, khi giữ Ctrl/Alt/Cmd hoặc phím lặp; số phím chỉ hiện trên máy có chuột.

@@ -64,9 +64,13 @@ export type MyPresence = PresenceCard & {
 export type ApiError = { error: string; issues?: unknown[] };
 
 // SSE events of GET /api/presence/stream (step 6). Event name = `type`.
+// `meeting` (step 11): the "Xin gặp" queue of `targetId` changed. Sent only to the target
+// and to people who have (or just had) a request in that queue; refetch GET /api/meeting
+// (requester) or GET /api/meeting/queue (target). Carries no names.
 export type PresenceEvent =
   | { type: "snapshot"; cards: PresenceCard[] }
-  | { type: "update"; card: PresenceCard };
+  | { type: "update"; card: PresenceCard }
+  | { type: "meeting"; targetId: string };
 
 // ---- Step 9: "Báo khi rảnh" (watch) + Web Push ----
 
@@ -98,3 +102,51 @@ export const pushUnsubscribeSchema = z.object({ endpoint: z.url().max(2048) });
 
 // Payload of every Web Push message; public/sw.js reads these fields.
 export type PushPayload = { title: string; body: string; url: string };
+
+// ---- Step 11: "Xin gặp" queue (approved by the user on 2026-12-21) ----
+// One pending request per (requester, target); deleted when the target invites or
+// dismisses it, or the requester cancels. No history is kept.
+
+export const MEETING_REASON_MAX_LENGTH = 120;
+
+// Body of POST /api/meeting/[targetId]. Empty/whitespace reason = no reason.
+// POSTing again only updates the reason; the place in the queue is kept.
+export const meetingRequestSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .max(MEETING_REASON_MAX_LENGTH)
+    .transform((v) => (v === "" ? null : v))
+    .nullish(),
+});
+export type MeetingRequestInput = z.input<typeof meetingRequestSchema>;
+
+// One of the signed-in user's own pending requests. `position` is 1-based (1 = next).
+// GET /api/meeting → MyMeetingRequests; POST /api/meeting/[targetId] → MyMeetingRequest.
+// POST errors: 400 requesting yourself, 404 unknown target / not on the board.
+export type MyMeetingRequest = {
+  targetId: string;
+  position: number;
+  reason: string | null;
+  createdAt: string;
+};
+export type MyMeetingRequests = { requests: MyMeetingRequest[] };
+
+// DELETE /api/meeting/[targetId] (requester cancels; idempotent).
+export type MeetingCancelResult = { targetId: string; requested: false };
+
+// The signed-in BOSS/ADMIN's own queue, oldest request first.
+// GET /api/meeting/queue → MeetingQueue.
+// POST /api/meeting/queue/[requestId]/invite → sends Web Push "… mời bạn vào" to the
+//   requester, removes the request, returns the new MeetingQueue.
+// DELETE /api/meeting/queue/[requestId] → dismisses (no push), returns the new MeetingQueue.
+// Both 404 when the request does not exist or is not in the caller's queue.
+export type MeetingQueueItem = {
+  id: string;
+  requesterId: string;
+  requesterName: string;
+  requesterTitle: string | null;
+  reason: string | null;
+  createdAt: string;
+};
+export type MeetingQueue = { items: MeetingQueueItem[] };

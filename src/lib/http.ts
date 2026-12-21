@@ -32,3 +32,19 @@ export async function readJsonBody(req: Request): Promise<unknown> {
     throw new HttpError(400, "Body không phải JSON hợp lệ");
   }
 }
+
+// Like readJsonBody(), but an empty (or whitespace-only) body is allowed and becomes `{}`.
+export async function readOptionalJsonBody(req: Request): Promise<unknown> {
+  let text: string;
+  try {
+    text = await req.text();
+  } catch {
+    throw new HttpError(400, "Body không phải JSON hợp lệ");
+  }
+  if (text.trim() === "") return {};
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new HttpError(400, "Body không phải JSON hợp lệ");
+  }
+}

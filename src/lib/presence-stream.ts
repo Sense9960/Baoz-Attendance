@@ -1,8 +1,9 @@
 // Server-Sent Events stream behind GET /api/presence/stream.
 // Sends `snapshot` on open, `update` per bus change (card built for THIS viewer, so
-// hidden masking stays per-viewer), and `ping` to keep proxies/tunnels from cutting it.
-// Privacy: never log card contents or who is connected.
-import { onPresenceChange } from "@/lib/bus";
+// hidden masking stays per-viewer), `meeting` when a "Xin gặp" queue this viewer is part
+// of changed (only `targetId`, never names or reasons), and `ping` to keep proxies/tunnels
+// from cutting it. Privacy: never log card contents, queues or who is connected.
+import { onMeetingChange, onPresenceChange } from "@/lib/bus";
 import { HttpError } from "@/lib/http";
 import { getPresenceCard, getPresenceList } from "@/lib/presence";
 import type { PresenceEvent } from "@/lib/presence-contract";
@@ -81,6 +82,11 @@ export function createPresenceStream({
         });
       });
 
+      const unsubscribeMeeting = onMeetingChange(({ targetId, userIds }) => {
+        if (!userIds.includes(viewerId)) return; // not this viewer's business
+        schedule(async () => formatPresenceEvent({ type: "meeting", targetId }));
+      });
+
       const ping = setInterval(() => send(formatSseEvent("ping", {})), pingMs);
 
       const onAbort = () => cleanup();
@@ -89,6 +95,7 @@ export function createPresenceStream({
         if (closed) return;
         closed = true;
         unsubscribe();
+        unsubscribeMeeting();
         clearInterval(ping);
         signal?.removeEventListener("abort", onAbort);
         try {
