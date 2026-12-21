@@ -6,7 +6,7 @@ import { LOGIN_TEXT } from "@/lib/ui-text";
 import { loginAction, type LoginState } from "./actions";
 
 const inputClass =
-  "h-11 rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-12 rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
@@ -37,7 +37,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" disabled={pending} className="h-11 text-base">
+      <Button type="submit" size="lg" disabled={pending} className="h-12 rounded-xl text-base">
         {pending ? LOGIN_TEXT.submitting : LOGIN_TEXT.submit}
       </Button>
     </form>

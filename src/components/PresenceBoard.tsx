@@ -31,12 +31,16 @@ export function PresenceBoard() {
   }, [load]);
 
   if (state.kind === "loading") {
-    return <p className="text-sm text-muted-foreground">{BOARD_TEXT.loading}</p>;
+    return <div className="flex flex-col gap-3" aria-busy="true">
+        <p className="sr-only">{BOARD_TEXT.loading}</p>
+        <div className="h-40 animate-pulse rounded-2xl bg-card/70" />
+        <div className="h-40 animate-pulse rounded-2xl bg-card/70" />
+      </div>;
   }
 
   if (state.kind === "error") {
     return (
-      <div className="flex flex-col items-start gap-2" role="alert">
+      <div className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4" role="alert">
         <p className="text-sm text-destructive">{BOARD_TEXT.loadError}</p>
         <Button variant="outline" className="h-11 px-4" onClick={() => void load()}>
           {BOARD_TEXT.retry}
@@ -46,11 +50,11 @@ export function PresenceBoard() {
   }
 
   if (state.cards.length === 0) {
-    return <p className="text-sm text-muted-foreground">{BOARD_TEXT.empty}</p>;
+    return <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">{BOARD_TEXT.empty}</p>;
   }
 
   return (
-    <div className="flex flex-col gap-3" aria-live="polite">
+    <div className="flex flex-col gap-4" aria-live="polite">
       {state.cards.map((card) => (
         <StatusCard key={card.userId} card={card} />
       ))}

@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-21 14:40 | step 5 (restyle) | làm lại giao diện `/`, `/me`, `/login`: palette xanh chàm, thẻ bo lớn, avatar, pill trạng thái, lưới 5 nút, toggle Ẩn | mở `/`, `/me`, `/login` ở 375px | chưa xem bằng mắt (không mở được trình duyệt tự động)
 2026-12-21 14:20 | step 4 | `lib/presence.ts` (setPresence, getPresenceList, getPresenceCard, getMyPresence, hết hạn khi đọc, lọc hidden), route GET `/api/presence`, GET/PUT `/api/presence/me`, PUT `/api/presence/[userId]`, `readJsonBody()`; 64 test qua | đăng nhập BOSS → mở http://localhost:3000/me bấm "Đang họp" + "15 phút" → mở `/` thấy thẻ cam; STAFF gọi PUT `/api/presence/me` → 403; BOSS bật Ẩn → STAFF mở `/api/presence` thấy status/note/until = null | bước 6 realtime, bước 7 scheduler
 2026-12-21 14:05 | step 5 | trang `/` (bảng thẻ), `/me` (5 nút, chip thời lượng, ghi chú, công tắc Ẩn), `status-meta.ts`, 29 test qua | cần bước 4: mở `/` ở 375px thấy thẻ sếp; BOSS vào `/me` bấm "Đang họp" + "15 phút" rồi xem `/`; STAFF vào `/me` bị đẩy về `/` | chưa xem bằng mắt (chưa có route /api/presence); bước 6 realtime
 2026-12-21 13:50 | chia việc | backend = bước 4, 6, 7; ui = bước 5, 8; thêm skill `.agents/skills/ui-design` | trong `claude` gõ `/agents` thấy backend, ui | chạy đợt 1 (4 ∥ 5)

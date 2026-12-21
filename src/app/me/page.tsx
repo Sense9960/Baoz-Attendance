@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyPresencePanel } from "@/components/MyPresencePanel";
@@ -12,12 +13,16 @@ export default async function MePage() {
   if (!hasRole(user, STATUS_EDITOR_ROLES)) redirect("/");
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4 pb-[env(safe-area-inset-bottom)]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header className="flex flex-col gap-1">
-        <Link href="/" className="inline-flex h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">
+        <Link
+          href="/"
+          className="-ml-2 inline-flex h-11 w-fit items-center gap-1 rounded-lg px-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ChevronLeft aria-hidden className="size-4" />
           {ME_TEXT.back}
         </Link>
-        <h1 className="text-2xl font-semibold">{ME_TEXT.title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{ME_TEXT.title}</h1>
       </header>
       <MyPresencePanel />
     </main>

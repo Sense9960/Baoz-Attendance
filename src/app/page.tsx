@@ -1,3 +1,4 @@
+import { LogOut, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PresenceBoard } from "@/components/PresenceBoard";
@@ -16,28 +17,35 @@ export default async function HomePage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4 pb-[env(safe-area-inset-bottom)]">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{BOARD_TEXT.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {COMMON_TEXT.hello}, {user.name}
-        </p>
-      </header>
-
-      <PresenceBoard />
-
-      <footer className="mt-auto flex flex-col gap-3 pt-4">
-        {hasRole(user, STATUS_EDITOR_ROLES) && (
-          <Button render={<Link href="/me" />} nativeButton={false} size="lg" className="h-11">
-            {BOARD_TEXT.openMyPanel}
-          </Button>
-        )}
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <header className="flex items-start justify-between gap-3 pt-2">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight">{BOARD_TEXT.title}</h1>
+          <p className="truncate text-sm text-muted-foreground">
+            {COMMON_TEXT.hello}, {user.name}
+          </p>
+        </div>
         <form action={signOutAction}>
-          <Button type="submit" variant="outline" size="lg" className="h-11 w-full">
-            {COMMON_TEXT.signOut}
+          <Button
+            type="submit"
+            variant="ghost"
+            className="size-11 shrink-0 rounded-full p-0 text-muted-foreground"
+            aria-label={COMMON_TEXT.signOut}
+            title={COMMON_TEXT.signOut}
+          >
+            <LogOut aria-hidden className="size-5" />
           </Button>
         </form>
-      </footer>
+      </header>
+
+      {hasRole(user, STATUS_EDITOR_ROLES) && (
+        <Button render={<Link href="/me" />} nativeButton={false} size="lg" className="h-12 gap-2 rounded-xl text-base shadow-sm">
+          <SlidersHorizontal aria-hidden className="size-5" />
+          {BOARD_TEXT.openMyPanel}
+        </Button>
+      )}
+
+      <PresenceBoard />
     </main>
   );
 }
