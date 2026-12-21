@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { ME_TEXT } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
 import { ApiRequestError, apiJson } from "./api-client";
 import { timeToUntilIso } from "./presence-format";
+import { shortcutKeyFor, statusFromShortcut } from "./status-shortcuts";
 
 type Duration =
   | { kind: "none" }
@@ -107,6 +108,21 @@ export function MyPresencePanel() {
     }
   }
 
+  // Keys 1–5 switch status (same order as the buttons). The ref keeps the listener
+  // on the latest `save` without re-subscribing on every render.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const status = statusFromShortcut(e);
+      if (!status) return;
+      e.preventDefault();
+      void saveRef.current({ status });
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   if (loadFailed) {
     return (
       <Alert variant="destructive" className="flex flex-col items-start gap-2 rounded-2xl p-4">
@@ -150,6 +166,7 @@ export function MyPresencePanel() {
                 variant="outline"
                 role="radio"
                 aria-checked={active}
+                aria-keyshortcuts={shortcutKeyFor(status)}
                 disabled={pending}
                 onClick={() => void save({ status })}
                 className={cn(
@@ -160,6 +177,12 @@ export function MyPresencePanel() {
               >
                 <span aria-hidden className={cn("size-3.5 shrink-0 rounded-full", meta.dot)} />
                 <span className="whitespace-normal leading-tight">{meta.label}</span>
+                <kbd
+                  aria-hidden
+                  className="ml-auto hidden rounded border border-current/30 px-1.5 font-mono text-xs opacity-60 pointer-fine:inline"
+                >
+                  {shortcutKeyFor(status)}
+                </kbd>
                 {active && <Check aria-hidden className="absolute right-2.5 top-2.5 size-4" />}
               </Button>
             );
