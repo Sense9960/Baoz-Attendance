@@ -42,3 +42,11 @@ yarn-error.log*
 
 # OS / editor
 Thumbs.db
+
+# agents — share .claude/agents and .agents/skills, keep local state out
+.claude/settings.local.json
+.claude/worktrees/
+.dsh/
+
+# local dev seed (sample accounts) — never publish
+prisma/seed.ts
