@@ -21,8 +21,12 @@ Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
 ## Cấu trúc thư mục
 - `app/`: các trang và route handler (`app/api/**/route.ts`)
 - `lib/`: toàn bộ logic nghiệp vụ: auth, db, password (bcryptjs), bus, presence, push, scheduler, status-meta
+  - `lib/auth.config.ts` (phần Edge-safe, dùng trong `middleware.ts`) · `lib/auth.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`)
+  - `lib/roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `lib/credentials.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`) · `lib/redirect.ts` · `lib/ui-text.ts` (chữ tiếng Việt)
+- `middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
+- `types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
 - `components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`); `prisma/`: schema + seed; `public/sw.js`: service worker
-- Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.ts`
+- Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.mts`
 
 ## Quy ước code
 - Route handler phải mỏng: kiểm tra đăng nhập → validate body bằng Zod → gọi hàm trong lib → trả JSON.
@@ -32,6 +36,7 @@ Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
 - Trạng thái bị ẩn phải lọc ở phía server trong `getPresenceList()`; không bao giờ
   gửi `status`, `note`, `until` của người đang ẩn xuống client.
 - Route nào thay đổi dữ liệu thì phải gọi `requireRole()`; tài khoản STAFF không bao giờ được đổi trạng thái.
+  Mẫu route: `try { const user = await requireRole("BOSS", "ADMIN"); ... } catch (err) { return errorResponse(err); }`.
 - Route SSE và push: `export const runtime = 'nodejs'` và
   `export const dynamic = 'force-dynamic'`.
 - Prisma client và event bus là singleton, gắn vào `globalThis`.

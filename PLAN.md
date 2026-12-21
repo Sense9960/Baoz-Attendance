@@ -241,7 +241,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 
 - [x] **1. Khởi tạo:** `create-next-app` (TS, Tailwind, App Router), cài shadcn/ui, Prisma, Zod, Vitest. Tạo `.env.example`. Database dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status` đã tạo sẵn), không cần Docker ở bước này.
 - [x] **2. Database:** viết `schema.prisma`, chạy `npx prisma migrate dev --name init`, viết `seed.ts` tạo 4 user mẫu (mật khẩu in ra console khi seed).
-- [ ] **3. Đăng nhập:** Auth.js Credentials + bcrypt, middleware chặn trang khi chưa đăng nhập, helper `requireRole()`.
+- [x] **3. Đăng nhập:** Auth.js Credentials + bcrypt, middleware chặn trang khi chưa đăng nhập, helper `requireRole()`.
 - [ ] **4. Logic trạng thái:** `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Viết test cho `presence.ts`.
 - [ ] **5. Giao diện:** trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn.
 - [ ] **6. Realtime:** `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
@@ -301,3 +301,11 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 2: thêm `tsx` (devDependency) để chạy `prisma/seed.ts`.
 - Bước 2: seed tạo `boss@congty.vn` (BOSS, `showStatus = true`, kèm 1 dòng `PresenceStatus` = AVAILABLE), `admin@congty.vn` (ADMIN), `nv1@congty.vn`, `nv2@congty.vn` (STAFF). Upsert theo email; mỗi lần seed sinh mật khẩu ngẫu nhiên mới và in bảng ra console.
 - Bước 2: `lib/db.ts` tạo sẵn ở bước này (Prisma client singleton trên `globalThis`).
+- Bước 3: Auth.js `next-auth@5.0.0-beta.32` (bản v5 duy nhất hiện có, vẫn là beta).
+- Bước 3: tách cấu hình Auth.js làm hai: `lib/auth.config.ts` (không đụng Prisma/bcrypt, chạy được ở Edge) cho `middleware.ts`, và `lib/auth.ts` (thêm Credentials provider) cho server.
+- Bước 3: middleware chặn mọi trang khi chưa đăng nhập (trừ `/login`), và chuyển STAFF đang mở `/me` về `/`. Trang `/install` cũng cần đăng nhập. Route `/api/*` không qua middleware: tự kiểm tra bằng `requireRole()`, trả JSON 401/403 thay vì redirect.
+- Bước 3: `requireRole(...roles)` ném `HttpError(401|403)`; route bắt lỗi bằng `errorResponse()` trong `lib/http.ts` (lỗi Zod → 400). Gọi `requireRole()` không truyền role = chỉ cần đăng nhập.
+- Bước 3: phiên JWT sống 30 ngày (khớp "nhớ đăng nhập 30 ngày"), luôn bật, không có ô "Nhớ đăng nhập" riêng.
+- Bước 3: `callbackUrl` sau đăng nhập được rút về đường dẫn nội bộ (`lib/redirect.ts`) để không bị chuyển sang trang ngoài.
+- Bước 3: trang `/` tạm hiển thị "Xin chào, tên (vai trò)" + nút Đăng xuất, cho tới khi làm bảng trạng thái ở bước 5. Chữ giao diện gom vào `lib/ui-text.ts`.
+- Bước 3: thêm `AUTH_TRUST_HOST` vào `.env.example` — Auth.js bắt buộc khi chạy `npm start`/Docker sau reverse proxy; `npm run dev` không cần.

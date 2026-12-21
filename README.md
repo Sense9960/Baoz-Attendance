@@ -9,11 +9,14 @@ Yêu cầu: Node.js 22, PostgreSQL 19 chạy ở `localhost:5433` với database
 
 ```bash
 npm install
-cp .env.example .env    # rồi điền DATABASE_URL, AUTH_SECRET...
+cp .env.example .env    # rồi điền DATABASE_URL...
+npx auth secret         # sinh AUTH_SECRET (ghi vào .env.local)
 npm run db:migrate      # tạo bảng
 npm run db:seed         # tạo 4 user mẫu, in email + mật khẩu ra console
 npm run dev             # http://localhost:3000
 ```
+
+Mở http://localhost:3000 sẽ bị chuyển sang `/login`; đăng nhập bằng một tài khoản do `npm run db:seed` in ra.
 
 Kiểm tra trước khi commit:
 
