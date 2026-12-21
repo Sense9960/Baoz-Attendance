@@ -1,4 +1,4 @@
-import { safeCallbackPath } from "@/lib/redirect";
+import { safeCallbackPath } from "@/lib/auth/redirect";
 import { LOGIN_TEXT } from "@/lib/ui-text";
 import { LoginForm } from "./login-form";
 

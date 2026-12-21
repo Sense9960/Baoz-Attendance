@@ -1,10 +1,10 @@
 import type { Role } from "@prisma/client";
 import NextAuth, { type Session } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { authConfig } from "@/lib/auth.config";
-import { verifyCredentials } from "@/lib/credentials";
+import { authConfig } from "@/lib/auth/config";
+import { verifyCredentials } from "@/lib/auth/credentials";
 import { HttpError } from "@/lib/http";
-import { hasRole, type SessionUser } from "@/lib/roles";
+import { hasRole, type SessionUser } from "@/lib/auth/roles";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,

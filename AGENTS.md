@@ -19,13 +19,15 @@ Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
 - `npm run build` — build production (output: standalone)
 
 ## Cấu trúc thư mục
-- `app/`: các trang và route handler (`app/api/**/route.ts`)
-- `lib/`: toàn bộ logic nghiệp vụ: auth, db, password (bcryptjs), bus, presence, push, scheduler, status-meta
-  - `lib/auth.config.ts` (phần Edge-safe, dùng trong `middleware.ts`) · `lib/auth.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`)
-  - `lib/roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `lib/credentials.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`) · `lib/redirect.ts` · `lib/ui-text.ts` (chữ tiếng Việt)
-- `middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
-- `types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
-- `components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`); `prisma/`: schema + seed; `public/sw.js`: service worker
+Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu, `app/...`, `lib/...`, `components/...` đều hiểu là trong `src/`.
+Ở gốc chỉ có file cấu hình, `prisma/` (schema + seed), `public/` (`sw.js`, icon) và tài liệu.
+- `src/app/`: các trang và route handler (`app/api/**/route.ts`)
+- `src/lib/`: toàn bộ logic nghiệp vụ, chia theo phần:
+  - `lib/auth/`: `index.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`) · `config.ts` (Edge-safe, dùng trong middleware) · `credentials.ts` · `password.ts` (bcryptjs) · `roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `redirect.ts`
+  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`) · `lib/ui-text.ts` (chữ tiếng Việt) · sau này: `bus.ts`, `presence.ts`, `push.ts`, `scheduler.ts`, `status-meta.ts`
+- `src/components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`)
+- `src/middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
+- `src/types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
 - Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.mts`
 
 ## Quy ước code

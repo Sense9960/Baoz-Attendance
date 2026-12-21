@@ -184,42 +184,54 @@ Một `EventEmitter` dùng chung trong process Node làm bus sự kiện; đủ 
 
 ```text
 office-status/
-├─ app/
-│  ├─ (auth)/login/page.tsx
-│  ├─ page.tsx                 # Bảng trạng thái
-│  ├─ me/page.tsx              # Bảng điều khiển của sếp
-│  ├─ install/page.tsx
-│  ├─ manifest.ts
-│  └─ api/
-│     ├─ auth/[...nextauth]/route.ts
-│     ├─ presence/route.ts
-│     ├─ presence/me/route.ts
-│     ├─ presence/[userId]/route.ts
-│     ├─ presence/stream/route.ts
-│     ├─ watch/route.ts
-│     ├─ watch/[targetId]/route.ts
-│     ├─ push/public-key/route.ts
-│     ├─ push/subscribe/route.ts
-│     └─ health/route.ts
-├─ components/
-│  ├─ PresenceCard.tsx
-│  ├─ StatusButtons.tsx
-│  └─ usePresenceStream.ts
-├─ lib/
-│  ├─ auth.ts                  # cấu hình Auth.js, requireRole()
-│  ├─ db.ts                    # Prisma client singleton
-│  ├─ bus.ts                   # EventEmitter singleton
-│  ├─ presence.ts              # setPresence(), getPresenceList(), lọc hidden
-│  ├─ push.ts                  # gửi Web Push, dọn subscription hỏng
-│  ├─ scheduler.ts             # interval 30s: hết hạn until + AUTO_OFF_TIME
-│  └─ status-meta.ts           # nhãn tiếng Việt + màu cho từng Status
+├─ src/                        # toàn bộ code; alias `@/*` → `src/*`
+│  ├─ app/
+│  │  ├─ (auth)/login/         # page.tsx, login-form.tsx, actions.ts
+│  │  ├─ page.tsx              # Bảng trạng thái
+│  │  ├─ me/page.tsx           # Bảng điều khiển của sếp
+│  │  ├─ install/page.tsx
+│  │  ├─ manifest.ts
+│  │  └─ api/
+│  │     ├─ auth/[...nextauth]/route.ts
+│  │     ├─ presence/route.ts
+│  │     ├─ presence/me/route.ts
+│  │     ├─ presence/[userId]/route.ts
+│  │     ├─ presence/stream/route.ts
+│  │     ├─ watch/route.ts
+│  │     ├─ watch/[targetId]/route.ts
+│  │     ├─ push/public-key/route.ts
+│  │     ├─ push/subscribe/route.ts
+│  │     └─ health/route.ts
+│  ├─ components/
+│  │  ├─ ui/                   # component shadcn/ui
+│  │  ├─ PresenceCard.tsx
+│  │  ├─ StatusButtons.tsx
+│  │  └─ usePresenceStream.ts
+│  ├─ lib/
+│  │  ├─ auth/                 # đăng nhập & phân quyền
+│  │  │  ├─ index.ts           # Auth.js, getSessionUser(), requireRole()
+│  │  │  ├─ config.ts          # phần chạy được ở Edge, dùng cho middleware
+│  │  │  ├─ credentials.ts     # kiểm tra email + mật khẩu
+│  │  │  ├─ password.ts        # băm bcrypt
+│  │  │  ├─ roles.ts           # hasRole(), STATUS_EDITOR_ROLES
+│  │  │  └─ redirect.ts        # callbackUrl an toàn
+│  │  ├─ db.ts                 # Prisma client singleton
+│  │  ├─ http.ts               # HttpError, errorResponse()
+│  │  ├─ bus.ts                # EventEmitter singleton
+│  │  ├─ presence.ts           # setPresence(), getPresenceList(), lọc hidden
+│  │  ├─ push.ts               # gửi Web Push, dọn subscription hỏng
+│  │  ├─ scheduler.ts          # interval 30s: hết hạn until + AUTO_OFF_TIME
+│  │  ├─ status-meta.ts        # nhãn tiếng Việt + màu cho từng Status
+│  │  └─ ui-text.ts            # chữ tiếng Việt khác trên giao diện
+│  ├─ types/next-auth.d.ts
+│  ├─ middleware.ts            # chặn trang khi chưa đăng nhập
+│  └─ instrumentation.ts       # khởi động scheduler khi server chạy
 ├─ prisma/
 │  ├─ schema.prisma
 │  └─ seed.ts                  # tạo 1 BOSS, 1 ADMIN, 2 STAFF
 ├─ public/sw.js, public/icons/
-├─ instrumentation.ts          # khởi động scheduler khi server chạy
 ├─ Dockerfile, docker-compose.yml
-├─ AGENTS.md, CLAUDE.md, PLAN.md
+├─ AGENTS.md, CLAUDE.md, PLAN.md, PROGRESS.md
 └─ .env.example
 ```
 
@@ -289,7 +301,7 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 ## Giả định
 
 - Bước 1: ghim `create-next-app@15` → Next.js 15.5, React 19, Tailwind v4 (đúng "Next.js 15" của PLAN, bản mới nhất đã là 16).
-- Bước 1: không dùng thư mục `src/`, alias `@/*` trỏ về gốc repo — khớp cấu trúc thư mục ở trên.
+- Bước 1: không dùng thư mục `src/`, alias `@/*` trỏ về gốc repo — khớp cấu trúc thư mục ở trên. (Đã đổi sau bước 3, xem dưới.)
 - Bước 1: `next dev` không bật Turbopack, cho chắc với SSE và `instrumentation.ts`.
 - Bước 1: nâng `@types/node` lên `^22` vì Vitest 5 yêu cầu (máy đang chạy Node 22).
 - Bước 1: Prisma 7 (`prisma` + `@prisma/client` 7.x) — bản mới nhất, PLAN không ghi phiên bản. (Đổi ở bước 2, xem dưới.)
@@ -309,3 +321,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 3: `callbackUrl` sau đăng nhập được rút về đường dẫn nội bộ (`lib/redirect.ts`) để không bị chuyển sang trang ngoài.
 - Bước 3: trang `/` tạm hiển thị "Xin chào, tên (vai trò)" + nút Đăng xuất, cho tới khi làm bảng trạng thái ở bước 5. Chữ giao diện gom vào `lib/ui-text.ts`.
 - Bước 3: thêm `AUTH_TRUST_HOST` vào `.env.example` — Auth.js bắt buộc khi chạy `npm start`/Docker sau reverse proxy; `npm run dev` không cần.
+- Sau bước 3 (theo yêu cầu): chuyển toàn bộ code vào `src/`, alias `@/*` → `src/*`; gom phần đăng nhập vào `src/lib/auth/` (`index.ts` giữ đường dẫn import `@/lib/auth`). Đặt `outputFileTracingRoot` trong `next.config.ts` vì có một `package-lock.json` lạc ở thư mục Home làm Next.js nhận sai gốc project.

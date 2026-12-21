@@ -2,7 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { signIn } from "@/lib/auth";
-import { safeCallbackPath } from "@/lib/redirect";
+import { safeCallbackPath } from "@/lib/auth/redirect";
 import { LOGIN_TEXT } from "@/lib/ui-text";
 
 export type LoginState = { error?: string };

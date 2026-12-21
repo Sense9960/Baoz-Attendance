@@ -8,8 +8,8 @@ vi.mock("next-auth", () => ({
 vi.mock("next-auth/providers/credentials", () => ({ default: (options: unknown) => options }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 
-import { requireRole } from "./auth";
-import { HttpError } from "./http";
+import { requireRole } from "./index";
+import { HttpError } from "@/lib/http";
 
 function sessionFor(role: "BOSS" | "STAFF" | "ADMIN") {
   return { user: { id: "u1", name: "Test", email: "t@congty.vn", role } };

@@ -1,5 +1,5 @@
 import NextAuth from "next-auth";
-import { authConfig } from "@/lib/auth.config";
+import { authConfig } from "@/lib/auth/config";
 
 // Blocks every page for signed-out users (redirect to /login).
 // API routes are excluded: they check access themselves with requireRole().

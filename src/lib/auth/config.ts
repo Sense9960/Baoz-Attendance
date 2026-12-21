@@ -1,5 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
-import { hasRole, isRole, STATUS_EDITOR_ROLES } from "@/lib/roles";
+import { hasRole, isRole, STATUS_EDITOR_ROLES } from "@/lib/auth/roles";
 
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 

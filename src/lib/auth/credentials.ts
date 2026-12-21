@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { verifyPassword } from "@/lib/password";
-import type { SessionUser } from "@/lib/roles";
+import { verifyPassword } from "@/lib/auth/password";
+import type { SessionUser } from "@/lib/auth/roles";
 
 export const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
