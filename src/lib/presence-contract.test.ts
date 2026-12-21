@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { presenceUpdateSchema } from "@/lib/presence-contract";
+import { presenceUpdateSchema, pushSubscriptionSchema, pushUnsubscribeSchema } from "@/lib/presence-contract";
 
 describe("presenceUpdateSchema", () => {
   it("accepts a bare status", () => {
@@ -29,5 +29,22 @@ describe("presenceUpdateSchema", () => {
 
   it("rejects a non-positive duration", () => {
     expect(presenceUpdateSchema.safeParse({ status: "BUSY", minutes: 0 }).success).toBe(false);
+  });
+});
+
+describe("pushSubscriptionSchema", () => {
+  const sub = { endpoint: "https://push.example.com/abc", expirationTime: null, keys: { p256dh: "p", auth: "a" } };
+
+  it("accepts a browser PushSubscription.toJSON()", () => {
+    expect(pushSubscriptionSchema.parse(sub).keys.auth).toBe("a");
+  });
+
+  it("rejects a missing key or a non-URL endpoint", () => {
+    expect(pushSubscriptionSchema.safeParse({ ...sub, keys: { p256dh: "p" } }).success).toBe(false);
+    expect(pushSubscriptionSchema.safeParse({ ...sub, endpoint: "nope" }).success).toBe(false);
+  });
+
+  it("unsubscribe needs only the endpoint", () => {
+    expect(pushUnsubscribeSchema.parse({ endpoint: sub.endpoint })).toEqual({ endpoint: sub.endpoint });
   });
 });

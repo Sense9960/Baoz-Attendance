@@ -26,7 +26,7 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - `src/lib/`: toàn bộ logic nghiệp vụ, chia theo phần:
   - `lib/auth/`: `index.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`) · `config.ts` (Edge-safe, dùng trong middleware) · `credentials.ts` · `password.ts` (bcryptjs) · `roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `redirect.ts`
   - `lib/presence-contract.ts`: hợp đồng chung backend ↔ UI (Zod `presenceUpdateSchema`, type `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`); chỉ đổi khi cả hai bên biết
-  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · `lib/scheduler.ts` (interval 30 giây: hết hạn `until` + `AUTO_OFF_TIME`) · sau này: `push.ts`
+  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · `lib/scheduler.ts` (interval 30 giây: hết hạn `until` + `AUTO_OFF_TIME`) · `lib/push.ts` (`sendPushToUsers`, `saveSubscription`, `deleteSubscription`, `getVapidPublicKey`, `PUSH_TEXT`) · `lib/watch.ts` (`listWatches`, `addWatch`, `removeWatch`)
 - `src/components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`)
 - `src/instrumentation.ts`: khởi động scheduler khi server chạy (chỉ runtime nodejs)
 - `src/middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
@@ -41,7 +41,7 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - Route handler phải mỏng: kiểm tra đăng nhập → validate body bằng Zod → gọi hàm trong lib → trả JSON.
 - Mọi thay đổi trạng thái đều phải đi qua `setPresence()` trong `lib/presence.ts`
   (hàm này ghi DB, phát sự kiện SSE và kích hoạt push). Không được ghi bảng
-  `PresenceStatus` ở bất kỳ chỗ nào khác.
+  `PresenceStatus` ở bất kỳ chỗ nào khác. Watch chỉ bị lấy và xoá trong `takeWatcherIds()`, gọi từ `setPresence()`.
 - Trạng thái bị ẩn phải lọc ở phía server trong `getPresenceList()`; không bao giờ
   gửi `status`, `note`, `until` của người đang ẩn xuống client.
 - Route nào thay đổi dữ liệu thì phải gọi `requireRole()`; tài khoản STAFF không bao giờ được đổi trạng thái.

@@ -32,6 +32,19 @@ export const BOARD_TEXT = {
   openMyPanel: "Đặt trạng thái của tôi",
 } as const;
 
+export const WATCH_TEXT = {
+  notify: "Báo khi rảnh",
+  error: "Không thực hiện được. Thử lại.",
+  alreadyAvailable: "Người này vừa chuyển sang Có mặt.",
+  noPush: "Chưa bật được thông báo trên máy này, bạn sẽ không nhận được tin báo.",
+  permissionDenied: "Bạn đã chặn thông báo, vẫn đăng ký nhưng sẽ không nhận được báo.",
+  notConfigured: "Máy chủ chưa bật thông báo đẩy, bạn sẽ chỉ thấy khi mở ứng dụng.",
+  subscribed: "Đã đăng ký ✓",
+  cancel: "Huỷ",
+  installHint: "Trên iPhone, hãy cài ứng dụng lên màn hình chính để nhận thông báo.",
+  installLink: "Xem cách cài",
+} as const;
+
 export const ME_TEXT = {
   title: "Trạng thái của tôi",
   back: "Về bảng trạng thái",

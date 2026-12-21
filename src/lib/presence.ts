@@ -5,7 +5,8 @@ import type { Prisma, Status } from "@prisma/client";
 import { publishPresenceChange } from "@/lib/bus";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
-import type { MyPresence, PresenceCard, PresenceUpdate } from "@/lib/presence-contract";
+import { PUSH_TEXT, sendPushToUsers } from "@/lib/push";
+import type { MyPresence, PresenceCard, PresenceUpdate, PushPayload } from "@/lib/presence-contract";
 
 // Current state of one person, as stored (or as defaulted when no row exists yet).
 export type PresenceState = {
@@ -67,7 +68,7 @@ export async function setPresence(
 ): Promise<PresenceChange> {
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, showStatus: true, presence: { select: presenceSelect } },
+    select: { id: true, name: true, showStatus: true, presence: { select: presenceSelect } },
   });
   if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
 
@@ -87,21 +88,53 @@ export async function setPresence(
   });
 
   const change: PresenceChange = { userId, showStatus: user.showStatus, previous: user.presence, current };
-  await afterPresenceChange(change);
+  await afterPresenceChange(change, user.name);
   return change;
 }
 
 // Side effects of a status change. Every change (manual, expiry, auto-off) passes here.
 // The DB write already succeeded, so a side-effect failure must not fail the request.
-// TODO(step 9): if current.status === "AVAILABLE" && previous?.status !== "AVAILABLE",
-//               send Web Push to the watchers of `userId`, then delete those Watch rows.
-async function afterPresenceChange(change: PresenceChange): Promise<void> {
+async function afterPresenceChange(change: PresenceChange, name: string): Promise<void> {
+  // Take the Watch rows BEFORE publishing, so the cards the streams build for this
+  // change already show watching = false.
+  let watcherIds: string[] = [];
+  if (change.current.status === "AVAILABLE" && change.previous?.status !== "AVAILABLE") {
+    try {
+      watcherIds = await takeWatcherIds(change.userId);
+    } catch (err) {
+      console.error("Taking watchers failed", err instanceof Error ? err.message : err);
+    }
+  }
+
   try {
     // Only ids go on the bus; each SSE stream builds its own masked card per viewer.
     publishPresenceChange({ userId: change.userId, showStatus: change.showStatus });
   } catch (err) {
     console.error("Presence bus publish failed", err instanceof Error ? err.message : err);
   }
+
+  if (watcherIds.length > 0) {
+    try {
+      await sendPushToUsers(watcherIds, availablePayload(name));
+    } catch (err) {
+      console.error("Watcher notification failed", err instanceof Error ? err.message : err);
+    }
+  }
+}
+
+// Atomically takes (deletes and returns) every Watch on `targetId`. One DELETE ...
+// RETURNING statement: if two changes race, each row goes to exactly one of them, so
+// nobody is notified twice.
+export async function takeWatcherIds(targetId: string): Promise<string[]> {
+  const rows = await db.$queryRaw<{ watcherId: string }[]>`
+    DELETE FROM "Watch" WHERE "targetId" = ${targetId} RETURNING "watcherId"`;
+  return rows.map((r) => r.watcherId);
+}
+
+// "Báo khi rảnh" push. Also sent while the target is hidden (the watch is kept while
+// hidden, PLAN rule 5); it never contains the note, only "<name> đang rảnh".
+function availablePayload(name: string): PushPayload {
+  return { title: PUSH_TEXT.availableTitle(name), body: PUSH_TEXT.availableBody, url: PUSH_TEXT.url };
 }
 
 function isExpired(state: Pick<PresenceState, "until"> | null, now: Date): boolean {

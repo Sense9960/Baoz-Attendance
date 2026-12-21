@@ -45,7 +45,7 @@ export default async function HomePage() {
         </Button>
       )}
 
-      <PresenceBoard />
+      <PresenceBoard viewerId={user.id} />
 
       <footer className="mt-auto flex justify-center pt-2">
         <Button

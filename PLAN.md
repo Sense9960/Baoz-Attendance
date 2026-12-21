@@ -260,7 +260,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
 - [x] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
 - [x] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
-- [ ] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
+- [x] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
 
 ## Tiêu chí nghiệm thu
@@ -367,3 +367,12 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 7: tự về OFF chỉ đổi dòng chưa OFF và có `updatedAt` trước mốc `AUTO_OFF_TIME` hôm nay; ai đổi sau mốc (làm muộn) thì giữ; xoá ghi chú + hẹn giờ, giữ `hidden`.
 - Bước 7: ngày đã tự về OFF lưu trong bộ nhớ; restart sau 19:00 chạy lại 1 lần nhưng vô hại; lỗi DB thì lượt sau thử lại.
 - Bước 7: `AUTO_OFF_TIME` dạng `HH:mm`, luôn tính theo Asia/Ho_Chi_Minh bằng `Intl` (không phụ thuộc TZ server); trống = 19:00; sai định dạng = cảnh báo 1 lần và tắt tự về OFF.
+- Bước 9: hợp đồng thêm `WatchList`, `WatchResult`, `PushPublicKey`, `pushSubscriptionSchema`, `pushUnsubscribeSchema`, `PushPayload`; POST `/api/watch/[targetId]` trả 400 (tự theo dõi mình), 404 (không có / không hiện trên bảng), 409 (đang Có mặt); DELETE gọi lại nhiều lần vẫn được.
+- Bước 9: lấy Watch bằng một câu `DELETE … RETURNING` (`takeWatcherIds()`), nên hai lần chuyển sang AVAILABLE cùng lúc thì mỗi người chỉ được báo 1 lần; Watch bị xoá trước khi phát SSE để thẻ hiện ngay `watching=false`.
+- Bước 9: người đang ẩn chuyển sang AVAILABLE vẫn báo (quy tắc 5: đăng ký vẫn giữ khi ẩn), nội dung chỉ "<Tên> đang rảnh", không bao giờ có ghi chú.
+- Bước 9: push được await trong `setPresence()` nhưng mọi lỗi chỉ ghi log (status code, không có endpoint/tên); thiếu một trong 3 biến VAPID thì push tắt, cảnh báo 1 lần, `public-key` trả `null`.
+- Bước 9: `/api/push/subscribe` trả 200 `{ ok: true }`; endpoint đăng ký lại bởi user khác thì chuyển sang user đó; Huỷ chỉ xoá Watch, không huỷ push subscription của trình duyệt.
+- Bước 9: nút Báo khi rảnh ẩn trên thẻ AVAILABLE và thẻ của chính mình, vẫn hiện trên thẻ đang ẩn; `viewerId` truyền từ trang server, không thêm API.
+- Bước 9: bấm nút thì xin quyền + đăng ký push trước (cần thao tác người dùng) rồi mới POST watch; bị chặn quyền / trình duyệt không hỗ trợ / server chưa có khoá thì vẫn đăng ký, chỉ hiện một dòng gợi ý (iPhone kèm link `/install`).
+- Bước 9: thêm `GET /api/health` (không cần đăng nhập, `SELECT 1`, 503 khi DB lỗi) sớm hơn bước 10 vì PLAN có route này mà chưa bước nào làm.
+- Bước 9: cài `web-push` + `@types/web-push` (đã có trong tech stack của PLAN).

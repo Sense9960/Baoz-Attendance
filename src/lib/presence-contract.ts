@@ -67,3 +67,34 @@ export type ApiError = { error: string; issues?: unknown[] };
 export type PresenceEvent =
   | { type: "snapshot"; cards: PresenceCard[] }
   | { type: "update"; card: PresenceCard };
+
+// ---- Step 9: "Báo khi rảnh" (watch) + Web Push ----
+
+// GET /api/watch → the targets the signed-in user is waiting on.
+export type WatchList = { targetIds: string[] };
+
+// POST /api/watch/[targetId] (subscribe) and DELETE /api/watch/[targetId] (cancel).
+// POST errors: 400 watching yourself, 404 unknown target / not on the board,
+// 409 target is already AVAILABLE (the UI hides the button then). DELETE is idempotent.
+export type WatchResult = { targetId: string; watching: boolean };
+
+// GET /api/push/public-key. `publicKey` is null when VAPID keys are not configured
+// (the UI then still registers the watch, just without a notification).
+export type PushPublicKey = { publicKey: string | null };
+
+// POST /api/push/subscribe body = PushSubscription.toJSON() from the browser
+// (upsert by endpoint). DELETE /api/push/subscribe body = { endpoint }.
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url().max(2048),
+  expirationTime: z.number().nullish(),
+  keys: z.object({
+    p256dh: z.string().min(1).max(512),
+    auth: z.string().min(1).max(512),
+  }),
+});
+export type PushSubscriptionInput = z.input<typeof pushSubscriptionSchema>;
+
+export const pushUnsubscribeSchema = z.object({ endpoint: z.url().max(2048) });
+
+// Payload of every Web Push message; public/sw.js reads these fields.
+export type PushPayload = { title: string; body: string; url: string };

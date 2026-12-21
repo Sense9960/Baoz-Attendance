@@ -13,10 +13,13 @@ cp .env.example .env    # rồi điền DATABASE_URL...
 npx auth secret         # sinh AUTH_SECRET (ghi vào .env.local)
 npm run db:migrate      # tạo bảng
 npm run db:seed         # tạo 4 user mẫu, in email + mật khẩu ra console
+npx web-push generate-vapid-keys  # chép 2 khoá vào VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY trong .env
 npm run dev             # http://localhost:3000
 ```
 
 Mở http://localhost:3000 sẽ bị chuyển sang `/login`; đăng nhập bằng một tài khoản do `npm run db:seed` in ra.
+
+"Báo khi rảnh" cần đủ `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` trong `.env` (sửa xong thì restart server); thiếu khoá app vẫn chạy nhưng không gửi thông báo. Web Push chỉ chạy trên HTTPS hoặc `localhost`; iPhone cần iOS 16.4+ và phải cài lên màn hình chính. `GET /api/health` trả `ok` (không cần đăng nhập).
 
 ## Agent
 

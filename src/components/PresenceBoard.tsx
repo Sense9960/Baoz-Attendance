@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,10 +8,27 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BOARD_TEXT } from "@/lib/ui-text";
 import { StatusCard } from "./StatusCard";
 import { usePresenceStream } from "./usePresenceStream";
+import { WatchButton } from "./WatchButton";
+import { canShowWatchButton, isWatching, pruneOverrides, type WatchOverrides } from "./watch-logic";
 
 // Realtime board: GET /api/presence, then live updates over SSE (usePresenceStream).
-export function PresenceBoard() {
+export function PresenceBoard({ viewerId }: { viewerId?: string }) {
   const { cards, status, connected, reload } = usePresenceStream();
+  const [overrides, setOverrides] = useState<WatchOverrides>({});
+
+  // Drop overrides once a card arrives carrying the same value.
+  useEffect(() => {
+    setOverrides((prev) => pruneOverrides(cards, prev));
+  }, [cards]);
+
+  const setOverride = useCallback((targetId: string, value: boolean | undefined) => {
+    setOverrides((prev) => {
+      const next = { ...prev };
+      if (value === undefined) delete next[targetId];
+      else next[targetId] = value;
+      return next;
+    });
+  }, []);
 
   if (status === "loading") {
     return (
@@ -47,7 +65,19 @@ export function PresenceBoard() {
       ) : (
         <div className="flex flex-col gap-4" aria-live="polite">
           {cards.map((card) => (
-            <StatusCard key={card.userId} card={card} />
+            <StatusCard
+              key={card.userId}
+              card={card}
+              action={
+                canShowWatchButton(card, viewerId) ? (
+                  <WatchButton
+                    targetId={card.userId}
+                    watching={isWatching(card, overrides)}
+                    onOptimistic={setOverride}
+                  />
+                ) : undefined
+              }
+            />
           ))}
         </div>
       )}

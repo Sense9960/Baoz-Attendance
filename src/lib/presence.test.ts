@@ -50,9 +50,26 @@ function shape(user: FakeUser, select: Select) {
 }
 
 const upsert = vi.hoisted(() => vi.fn());
+const sendPushToUsers = vi.hoisted(() => vi.fn());
+
+// `DELETE FROM "Watch" WHERE "targetId" = $1 RETURNING "watcherId"` (takeWatcherIds).
+const queryRaw = vi.hoisted(() =>
+  vi.fn(async (strings: TemplateStringsArray, targetId: string) => {
+    if (!strings.join("?").includes('DELETE FROM "Watch"')) throw new Error("unexpected raw query");
+    const taken = store.watches.filter((w) => w.targetId === targetId);
+    store.watches = store.watches.filter((w) => w.targetId !== targetId);
+    return taken.map((w) => ({ watcherId: w.watcherId }));
+  }),
+);
+
+vi.mock("@/lib/push", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./push")>()),
+  sendPushToUsers,
+}));
 
 vi.mock("@/lib/db", () => ({
   db: {
+    $queryRaw: queryRaw,
     user: {
       findUnique: vi.fn(async ({ where, select }: { where: { id: string }; select: Select }) => {
         const u = store.users.find((x) => x.id === where.id);
@@ -121,6 +138,9 @@ beforeEach(() => {
   store.watches = [];
   store.clock = T0;
   upsert.mockClear();
+  queryRaw.mockClear();
+  sendPushToUsers.mockReset();
+  sendPushToUsers.mockResolvedValue({ sent: 0, removed: 0, failed: 0 });
 });
 
 describe("computeUntil", () => {
@@ -338,5 +358,121 @@ describe("bus publishing (step 6)", () => {
     );
     const change = await setPresence("boss", parse({ status: "DND" }), T0);
     expect(change.current.status).toBe("DND");
+  });
+});
+
+describe("Báo khi rảnh push (step 9)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const watchBoss = (...watcherIds: string[]) => {
+    store.watches.push(...watcherIds.map((watcherId) => ({ watcherId, targetId: "boss" })));
+  };
+
+  it("sends one push to all watchers when switching to AVAILABLE, then deletes their Watch rows", async () => {
+    await setPresence("boss", parse({ status: "BUSY", note: "Họp khách" }), T0);
+    watchBoss("nv1", "nv2");
+    store.watches.push({ watcherId: "nv1", targetId: "other" });
+
+    await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+    expect(sendPushToUsers).toHaveBeenCalledWith(["nv1", "nv2"], {
+      title: "Anh Minh đang rảnh",
+      body: "Bấm để xem trạng thái",
+      url: "/",
+    });
+    expect(store.watches).toEqual([{ watcherId: "nv1", targetId: "other" }]);
+  });
+
+  it("does not send again on the next change (one-shot)", async () => {
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    watchBoss("nv1");
+    await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send on AVAILABLE → AVAILABLE and keeps the watches", async () => {
+    await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    queryRaw.mockClear();
+    watchBoss("nv1");
+    await setPresence("boss", parse({ status: "AVAILABLE", note: "Mới" }), T0);
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+    expect(queryRaw).not.toHaveBeenCalled();
+    expect(store.watches).toHaveLength(1);
+  });
+
+  it("does not send when switching to a non-AVAILABLE status", async () => {
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    watchBoss("nv1");
+    await setPresence("boss", parse({ status: "DND" }), T0);
+    await setPresence("boss", parse({ status: "OFF" }), T0);
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+    expect(store.watches).toHaveLength(1);
+  });
+
+  it("sends nothing when nobody watches", async () => {
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+  });
+
+  it("sends only once when two changes to AVAILABLE race", async () => {
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    watchBoss("nv1");
+    // Both calls read previous = BUSY before either writes.
+    await Promise.all([
+      setPresence("boss", parse({ status: "AVAILABLE" }), T0),
+      setPresence("boss", parse({ status: "AVAILABLE" }), T0),
+    ]);
+    expect(queryRaw).toHaveBeenCalledTimes(2);
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it("notifies on expiry back to AVAILABLE (same path as a manual change)", async () => {
+    await setPresence("boss", parse({ status: "BUSY", minutes: 15 }), T0);
+    watchBoss("nv1");
+    await getPresenceList("nv2", minutesAfter(16));
+    expect(sendPushToUsers).toHaveBeenCalledWith(["nv1"], expect.objectContaining({ title: "Anh Minh đang rảnh" }));
+  });
+
+  it("still notifies a hidden target, without the note", async () => {
+    await setPresence("boss", parse({ status: "BUSY", hidden: true }), T0);
+    watchBoss("nv1");
+    await setPresence("boss", parse({ status: "AVAILABLE", note: "Bí mật" }), T0);
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(sendPushToUsers.mock.calls)).not.toContain("Bí mật");
+  });
+
+  it("publishes the change after the watches are taken, so cards show watching = false", async () => {
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    watchBoss("nv1");
+    const seen: number[] = [];
+    const unsub = onPresenceChange(() => {
+      seen.push(store.watches.length);
+    });
+    await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    unsub();
+    expect(seen).toEqual([0]);
+  });
+
+  it("does not fail setPresence when sending the push fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    watchBoss("nv1");
+    sendPushToUsers.mockRejectedValue(new Error("push down"));
+    const change = await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    expect(change.current.status).toBe("AVAILABLE");
+  });
+
+  it("does not fail setPresence when taking the watches fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await setPresence("boss", parse({ status: "BUSY" }), T0);
+    queryRaw.mockRejectedValueOnce(new Error("db down"));
+    const change = await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
+    expect(change.current.status).toBe("AVAILABLE");
+    expect(sendPushToUsers).not.toHaveBeenCalled();
   });
 });

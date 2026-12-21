@@ -24,6 +24,7 @@ const findMany = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/db", () => ({
   db: {
+    $queryRaw: vi.fn(async () => []), // takeWatcherIds: nobody watches in these tests
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
         const u = store.users.find((x) => x.id === where.id);
