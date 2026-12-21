@@ -254,11 +254,12 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **1. Khởi tạo:** `create-next-app` (TS, Tailwind, App Router), cài shadcn/ui, Prisma, Zod, Vitest. Tạo `.env.example`. Database dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status` đã tạo sẵn), không cần Docker ở bước này.
 - [x] **2. Database:** viết `schema.prisma`, chạy `npx prisma migrate dev --name init`, viết `seed.ts` tạo 4 user mẫu (mật khẩu in ra console khi seed).
 - [x] **3. Đăng nhập:** Auth.js Credentials + bcrypt, middleware chặn trang khi chưa đăng nhập, helper `requireRole()`.
-- [ ] **4. Logic trạng thái:** `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Viết test cho `presence.ts`.
-- [ ] **5. Giao diện:** trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn.
-- [ ] **6. Realtime:** `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
-- [ ] **7. Scheduler:** `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
-- [ ] **8. PWA:** `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
+- [x] **4.0 Hợp đồng API (chung):** `src/lib/presence-contract.ts` — `presenceUpdateSchema`, `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`. Backend và UI chỉ nối với nhau qua file này.
+- [ ] **4. Logic trạng thái** `[backend]`: `lib/presence.ts` (`setPresence`, `getPresenceList`, lọc `hidden`, xử lý `until` hết hạn khi đọc) + các route `/api/presence*` (trừ stream). Thêm `GET /api/presence/me` (trả `MyPresence`, có `watcherCount`) cho trang `/me`. Viết test cho `presence.ts`.
+- [x] **5. Giao diện** `[ui]` (làm song song với bước 4, dựa trên hợp đồng 4.0): trang `/` hiển thị thẻ (chưa realtime), trang `/me` với 5 nút, chip thời lượng, ghi chú, công tắc Ẩn. Kèm `lib/status-meta.ts` (nhãn + màu).
+- [ ] **6. Realtime** `[backend]`: `lib/bus.ts`, route SSE, hook `usePresenceStream`. Thử bằng 2 trình duyệt: bấm bên `/me`, bên `/` đổi trong dưới 1 giây.
+- [ ] **7. Scheduler** `[backend]`: `lib/scheduler.ts` chạy từ `instrumentation.ts`: hết hạn `until` và tự về `OFF` lúc `AUTO_OFF_TIME`.
+- [ ] **8. PWA** `[ui]`: `manifest.ts`, icon 192/512, `sw.js`, trang `/install`.
 - [ ] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
 
@@ -298,6 +299,17 @@ Làm bước tiếp theo trong PLAN.md
 
 Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới commit, việc gì phải hỏi trước) nằm trong `CLAUDE.md` và `AGENTS.md`.
 
+## Chia việc 2 agent (từ bước 4)
+
+- **backend** (`.claude/agents/backend.md`, Opus): `prisma/`, `src/lib/**` (trừ `status-meta.ts`, `ui-text.ts`), `src/app/api/**`, middleware, instrumentation.
+- **ui** (`.claude/agents/ui.md`, Sonnet): trang, `src/components/**`, `status-meta.ts`, `ui-text.ts`, `public/`.
+- Quy tắc chi tiết từng agent: `.agents/skills/backend-dev/SKILL.md`, `.agents/skills/ui-dev/SKILL.md` (DeepSeek Harness cũng đọc thư mục này).
+- Hai bên chỉ nối qua `src/lib/presence-contract.ts`. Phiên chính (lead) giao việc, chạy lint/typecheck/test, cập nhật PLAN/PROGRESS và commit.
+- Phân công: **backend = bước 4, 6, 7** (bước 6 gồm cả hook `usePresenceStream` và gắn hook vào trang `/`) · **ui = bước 5, 8** (theo thêm `.agents/skills/ui-design/SKILL.md`). Bước 9, 10 chưa giao.
+- Thứ tự chạy theo đợt (trong một đợt hai agent chạy song song):
+  - Đợt 1: backend bước 4 ∥ ui bước 5 → lead ghép, test, commit `step 4`, `step 5`.
+  - Đợt 2: backend bước 6 rồi 7 ∥ ui bước 8 → lead ghép, test, commit `step 6`, `step 7`, `step 8`.
+
 ## Giả định
 
 - Bước 1: ghim `create-next-app@15` → Next.js 15.5, React 19, Tailwind v4 (đúng "Next.js 15" của PLAN, bản mới nhất đã là 16).
@@ -322,3 +334,15 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 3: trang `/` tạm hiển thị "Xin chào, tên (vai trò)" + nút Đăng xuất, cho tới khi làm bảng trạng thái ở bước 5. Chữ giao diện gom vào `lib/ui-text.ts`.
 - Bước 3: thêm `AUTH_TRUST_HOST` vào `.env.example` — Auth.js bắt buộc khi chạy `npm start`/Docker sau reverse proxy; `npm run dev` không cần.
 - Sau bước 3 (theo yêu cầu): chuyển toàn bộ code vào `src/`, alias `@/*` → `src/*`; gom phần đăng nhập vào `src/lib/auth/` (`index.ts` giữ đường dẫn import `@/lib/auth`). Đặt `outputFileTracingRoot` trong `next.config.ts` vì có một `package-lock.json` lạc ở thư mục Home làm Next.js nhận sai gốc project.
+- Bước 4.0: thêm `src/lib/presence-contract.ts` làm hợp đồng chung (Zod + type, không import code server) để agent backend và UI làm song song.
+- Bước 4.0: thêm route `GET /api/presence/me` (BOSS, ADMIN) trả `MyPresence` = thẻ của chính mình + `watcherCount`, vì trang `/me` cần số người đang chờ mà PLAN chưa có route nào trả.
+- Bước 4.0: khi `hidden = true`, chỉ chủ thẻ thấy `status`/`note`/`until`; mọi người khác (kể cả ADMIN) nhận `null`. ADMIN vẫn đổi được qua `PUT /api/presence/[userId]`.
+- Bước 4.0: `minutes` và `until` loại trừ nhau; không gửi cái nào = "Không hẹn giờ". Ghi chú rỗng/chỉ khoảng trắng = xoá ghi chú.
+- Bước 4.0: dùng thêm DeepSeek Harness (`npm run agent:dsh`, chạy qua npx, không thêm vào dependencies) làm harness thứ hai; cần Node 24.22+.
+- Chia lại: backend làm 4, 6, 7; ui làm 5, 8. Bước 6 giao hết cho backend (kể cả hook client) để realtime do một agent làm trọn; thêm skill `ui-design` cho phần giao diện.
+- Bước 5: chưa có nút "Báo khi rảnh" trên thẻ vì route watch/push thuộc bước 9; `StatusCard` có prop `action` để gắn sau.
+- Bước 5: chọn chip thời lượng khi đã có trạng thái thì gửi lại PUT ngay; bấm nút trạng thái gửi kèm chip, ghi chú và công tắc Ẩn hiện tại.
+- Bước 5: ghi chú chỉ lưu khi bấm "Lưu ghi chú" hoặc đổi trạng thái, không lưu khi rời ô nhập.
+- Bước 5: công tắc Ẩn dùng `<input type="checkbox" role="switch">` thay vì thêm shadcn Switch, để không thêm component mới.
+- Bước 5: ghi đè chiều cao `Button` (h-11/h-14) để vùng chạm >= 44px; `/me` không hiện giờ "từ".
+- Bước 6: thay phần `load` trong `src/components/PresenceBoard.tsx` bằng `usePresenceStream`.

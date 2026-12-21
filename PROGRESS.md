@@ -2,6 +2,9 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-21 14:05 | step 5 | trang `/` (bảng thẻ), `/me` (5 nút, chip thời lượng, ghi chú, công tắc Ẩn), `status-meta.ts`, 29 test qua | cần bước 4: mở `/` ở 375px thấy thẻ sếp; BOSS vào `/me` bấm "Đang họp" + "15 phút" rồi xem `/`; STAFF vào `/me` bị đẩy về `/` | chưa xem bằng mắt (chưa có route /api/presence); bước 6 realtime
+2026-12-21 13:50 | chia việc | backend = bước 4, 6, 7; ui = bước 5, 8; thêm skill `.agents/skills/ui-design` | trong `claude` gõ `/agents` thấy backend, ui | chạy đợt 1 (4 ∥ 5)
+2026-12-21 13:45 | step 4.0 | hợp đồng API `src/lib/presence-contract.ts` (+6 test); 2 subagent `backend`/`ui` trong `.claude/agents/`, quy tắc trong `.agents/skills/`; script `npm run agent:dsh` cho DeepSeek Harness | `npm test` qua 26 test; trong `claude` gõ `/agents` thấy backend và ui | bước 4 [backend] + 5 [ui] chạy song song
 2026-12-21 12:40 | refactor | chuyển code vào src/, gom auth vào src/lib/auth/, sửa cảnh báo gốc workspace của Next.js | `npm run dev` → http://localhost:3000 vẫn chuyển sang /login, đăng nhập như cũ; lint/typecheck/test/build đều qua | bước 4: logic trạng thái
 2026-12-21 12:15 | step 3 | Auth.js v5 Credentials + bcryptjs, middleware chặn trang, trang /login, requireRole()/errorResponse(), trang / tạm có Đăng xuất; 20 unit test | `npx auth secret` → `npm run db:seed` → `npm run dev` → mở http://localhost:3000 bị chuyển sang /login; sai mật khẩu báo "Sai email hoặc mật khẩu."; đúng thì thấy "Xin chào, Anh Minh (BOSS)"; nv1 mở /me bị đẩy về / | chưa có logic trạng thái và route /api/presence (bước 4)
 2026-12-21 12:05 | step 2 | schema.prisma (4 bảng), migration `init`, seed 4 user, lib/db.ts, lib/password.ts + test | `npm run db:seed` → in bảng 4 email + mật khẩu; `npx prisma studio` thấy 4 User và 1 PresenceStatus | chưa có đăng nhập (bước 3)
