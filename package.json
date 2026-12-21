@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "agent:dsh": "npx -y @deepseek-ai/dsh@0.3.0-rc.4 web"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -17,6 +17,7 @@ Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
 - `npm run lint` · `npm run typecheck` (tsc --noEmit) · `npm test` (Vitest)
 - `npx prisma migrate dev --name <tên>` (hoặc `npm run db:migrate`) · `npx prisma db seed` (hoặc `npm run db:seed`; in mật khẩu mới của 4 user mẫu ra console)
 - `npm run build` — build production (output: standalone)
+- `npm run agent:dsh` — mở DeepSeek Harness Web UI (http://127.0.0.1:3080) cho repo này; cần Node 24.22+ và DeepSeek API key nhập trong giao diện dsh
 
 ## Cấu trúc thư mục
 Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu, `app/...`, `lib/...`, `components/...` đều hiểu là trong `src/`.
@@ -24,11 +25,16 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - `src/app/`: các trang và route handler (`app/api/**/route.ts`)
 - `src/lib/`: toàn bộ logic nghiệp vụ, chia theo phần:
   - `lib/auth/`: `index.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`) · `config.ts` (Edge-safe, dùng trong middleware) · `credentials.ts` · `password.ts` (bcryptjs) · `roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `redirect.ts`
+  - `lib/presence-contract.ts`: hợp đồng chung backend ↔ UI (Zod `presenceUpdateSchema`, type `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`); chỉ đổi khi cả hai bên biết
   - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`) · `lib/ui-text.ts` (chữ tiếng Việt) · sau này: `bus.ts`, `presence.ts`, `push.ts`, `scheduler.ts`, `status-meta.ts`
 - `src/components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`)
 - `src/middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
 - `src/types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
 - Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.mts`
+
+## Chia việc agent
+- 2 agent: `backend` (bước 4, 6, 7) và `ui` (bước 5, 8) trong `.claude/agents/`. Quy tắc sở hữu file: `.agents/skills/backend-dev/SKILL.md`, `.agents/skills/ui-dev/SKILL.md`; quy tắc thiết kế giao diện: `.agents/skills/ui-design/SKILL.md`.
+- UI không import `@/lib/db`/Prisma; chỉ gọi `/api/*` và import type từ `lib/presence-contract.ts`.
 
 ## Quy ước code
 - Route handler phải mỏng: kiểm tra đăng nhập → validate body bằng Zod → gọi hàm trong lib → trả JSON.

@@ -18,6 +18,11 @@ npm run dev             # http://localhost:3000
 
 Mở http://localhost:3000 sẽ bị chuyển sang `/login`; đăng nhập bằng một tài khoản do `npm run db:seed` in ra.
 
+## Agent
+
+- Claude Code: mở `claude` ở gốc repo, gõ `Làm bước 4 tới 8 trong PLAN.md theo đợt` — phiên chính tự giao bước 4, 6, 7 cho subagent `backend` và bước 5, 8 cho `ui`.
+- DeepSeek Harness (tuỳ chọn, cần Node 24.22+): `npm run agent:dsh` → mở http://127.0.0.1:3080, nhập DeepSeek API key, chọn thư mục repo. dsh tự đọc `AGENTS.md`, `CLAUDE.md` và skill trong `.agents/skills/`.
+
 Kiểm tra trước khi commit:
 
 ```bash

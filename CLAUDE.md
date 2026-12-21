@@ -20,6 +20,16 @@
 - Cuối cùng mới báo một lần, bằng tiếng Việt, ngắn: đã làm bước nào, giả định
   nào đã chọn, tôi tự kiểm tra bằng cách nào (URL, nút bấm, kết quả mong đợi).
 
+## Chia việc backend / UI (từ bước 4)
+- Phiên chính là lead. backend = bước 4, 6, 7; ui = bước 5, 8. Chạy theo đợt trong
+  mục "Chia việc 2 agent" của PLAN.md: đợt 1 = 4 ∥ 5, đợt 2 = (6 rồi 7) ∥ 8.
+  Trong một đợt gọi subagent `backend` và `ui` cùng lúc, chờ cả hai báo xong.
+- Hết một đợt mới sang đợt sau. Commit riêng từng bước (`step 4`, `step 5`, ...).
+- Sau đó lead tự chạy lint + typecheck + test, sửa chỗ hai bên không khớp,
+  rồi mới cập nhật PLAN/PROGRESS và commit `step N: ...`. Subagent không commit.
+- Báo cáo có `CONTRACT CHANGED` / `CONTRACT REQUEST` thì lead xử lý
+  `src/lib/presence-contract.ts` trước rồi giao lại phần bị ảnh hưởng.
+
 ## Tự cập nhật tài liệu (bắt buộc, không cần tôi nhắc)
 Sau MỖI bước, cập nhật luôn trong cùng commit của bước đó:
 - **PLAN.md**: tick ô của bước vừa xong. Ghi thêm vào mục "Giả định" cuối file
