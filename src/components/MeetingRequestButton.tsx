@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarClock, Check } from "lucide-react";
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,33 +11,40 @@ import {
   type MeetingCancelResult,
   type MyMeetingRequest,
 } from "@/lib/presence-contract";
-import { MEETING_TEXT } from "@/lib/ui-text";
+import { MEETING_TEXT, WATCH_TEXT } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
 import { ApiRequestError, apiJson } from "./api-client";
 import {
   displayPosition,
   isReasonTooLong,
   meetingErrorMessage,
+  meetingPushHint,
   positionLabel,
   reasonCounter,
   removeRequest,
+  replaceRequest,
   upsertRequest,
 } from "./meeting-logic";
+import { ensurePushSubscription } from "./push-client";
+import type { PushHint } from "./watch-logic";
 
 type Props = {
   targetId: string;
+  targetName: string;
+  canAskAgain: boolean; // false once the card no longer offers "Xin gặp" (hidden)
   request: MyMeetingRequest | undefined;
   // Optimistic list owned by the board (useMeetingRequests).
   setRequests: (updater: (prev: MyMeetingRequest[]) => MyMeetingRequest[]) => void;
   refetch: () => Promise<void>;
 };
 
-export function MeetingRequestButton({ targetId, request, setRequests, refetch }: Props) {
+export function MeetingRequestButton({ targetId, targetName, canAskAgain, request, setRequests, refetch }: Props) {
   const inputId = useId();
   const [editing, setEditing] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hint, setHint] = useState<PushHint>(null);
 
   const url = `/api/meeting/${encodeURIComponent(targetId)}`;
   const tooLong = isReasonTooLong(reason);
@@ -47,10 +55,16 @@ export function MeetingRequestButton({ targetId, request, setRequests, refetch }
     setEditing(true);
   }
 
-  async function submit() {
+  function submit() {
     if (tooLong) return;
     const trimmed = reason.trim();
-    const value = trimmed === "" ? null : trimmed;
+    void send(trimmed === "" ? null : trimmed);
+  }
+
+  async function send(value: string | null) {
+    // Asks for notification permission straight from the click; the request is sent
+    // whatever the answer is (or while the prompt is still open).
+    void ensurePushSubscription().then((result) => setHint(meetingPushHint(result)));
     setPending(true);
     setError(null);
     const snapshot = request;
@@ -61,43 +75,77 @@ export function MeetingRequestButton({ targetId, request, setRequests, refetch }
         method: "POST",
         body: JSON.stringify({ reason: value }),
       });
-      setRequests((prev) => [...removeRequest(prev, targetId), saved].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      setRequests((prev) => replaceRequest(prev, saved));
       void refetch();
     } catch (err) {
-      setRequests((prev) => (snapshot ? upsertRequest(prev, targetId, snapshot.reason, snapshot.createdAt) : removeRequest(prev, targetId)));
+      setRequests((prev) => (snapshot ? replaceRequest(prev, snapshot) : removeRequest(prev, targetId)));
       setError(meetingErrorMessage(err instanceof ApiRequestError ? err.status : undefined));
     } finally {
       setPending(false);
     }
   }
 
+  // Cancels a waiting request, or acknowledges an outcome ("Đã hiểu").
   async function cancel() {
     if (!request) return;
     const snapshot = request;
     setPending(true);
     setError(null);
+    setEditing(false);
     setRequests((prev) => removeRequest(prev, targetId));
     try {
       await apiJson<MeetingCancelResult>(url, { method: "DELETE" });
       void refetch();
     } catch {
-      setRequests((prev) => [...removeRequest(prev, targetId), snapshot]);
+      setRequests((prev) => replaceRequest(prev, snapshot));
       setError(MEETING_TEXT.error);
     } finally {
       setPending(false);
     }
   }
 
+  // `outcome` comes first: a resolved request has position 0, like the "sending" placeholder.
+  const outcome = request?.outcome ?? null;
   const position = request ? displayPosition(request) : null;
 
   return (
     <div className="flex flex-col gap-2">
-      {editing ? (
+      {request && outcome ? (
+        <div
+          className={cn(
+            "flex flex-col gap-3 rounded-xl border-2 p-3",
+            outcome === "invited" ? "border-primary bg-primary/15" : "border-border bg-muted/40",
+          )}
+        >
+          <p
+            role="status"
+            className={cn("break-words", outcome === "invited" ? "text-lg font-semibold" : "text-base font-medium")}
+          >
+            {outcome === "invited" ? MEETING_TEXT.invited(targetName) : MEETING_TEXT.notNow(targetName)}
+          </p>
+          <div className="flex gap-2">
+            {outcome === "dismissed" && canAskAgain && (
+              <Button size="lg" className="h-11 flex-1" disabled={pending} onClick={() => void send(request.reason)}>
+                {MEETING_TEXT.askAgain}
+              </Button>
+            )}
+            <Button
+              variant={outcome === "invited" ? "default" : "outline"}
+              size="lg"
+              className="h-11 flex-1"
+              disabled={pending}
+              onClick={cancel}
+            >
+              {MEETING_TEXT.acknowledge}
+            </Button>
+          </div>
+        </div>
+      ) : editing ? (
         <form
           className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            submit();
           }}
         >
           <Label htmlFor={inputId} className="text-sm">
@@ -170,6 +218,17 @@ export function MeetingRequestButton({ targetId, request, setRequests, refetch }
           <CalendarClock aria-hidden className="size-5" />
           {MEETING_TEXT.request}
         </Button>
+      )}
+
+      {hint && request && !outcome && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {hint.message}{" "}
+          {hint.showInstallLink && (
+            <Link href="/install" className="inline-flex min-h-11 items-center underline underline-offset-2">
+              {WATCH_TEXT.installLink}
+            </Link>
+          )}
+        </p>
       )}
 
       {error && (

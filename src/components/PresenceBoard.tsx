@@ -86,40 +86,49 @@ export function PresenceBoard({
           {BOARD_TEXT.reconnecting}
         </p>
       )}
+      {/* Editors have their own panel above: no "nobody here" box under it. */}
       {cards.length === 0 ? (
-        <Card className="items-center rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground ring-0">
-          {BOARD_TEXT.empty}
-        </Card>
+        hideViewerCard && viewerId ? null : (
+          <Card className="items-center rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground ring-0">
+            {BOARD_TEXT.empty}
+          </Card>
+        )
       ) : (
         <div className="flex flex-col gap-4" aria-live="polite">
-          {cards.map((card) => (
-            <StatusCard
-              key={card.userId}
-              card={card}
-              action={
-                canSetForOthers || canShowWatchButton(card, viewerId) || canShowMeetingButton(card, viewerId) ? (
-                  <div className="flex flex-col gap-3">
-                    {canSetForOthers && card.isBoss && card.userId !== viewerId && <SecretaryControls card={card} />}
-                    {canShowWatchButton(card, viewerId) && (
-                      <WatchButton
-                        targetId={card.userId}
-                        watching={isWatching(card, overrides)}
-                        onOptimistic={setOverride}
-                      />
-                    )}
-                    {canShowMeetingButton(card, viewerId) && (
-                      <MeetingRequestButton
-                        targetId={card.userId}
-                        request={requestForTarget(requests, card.userId)}
-                        setRequests={setRequests}
-                        refetch={refetchRequests}
-                      />
-                    )}
-                  </div>
-                ) : undefined
-              }
-            />
-          ))}
+          {cards.map((card) => {
+            const request = requestForTarget(requests, card.userId);
+            const showMeeting = canShowMeetingButton(card, viewerId, !!request);
+            return (
+              <StatusCard
+                key={card.userId}
+                card={card}
+                action={
+                  canSetForOthers || canShowWatchButton(card, viewerId) || showMeeting ? (
+                    <div className="flex flex-col gap-3">
+                      {canSetForOthers && card.isBoss && card.userId !== viewerId && <SecretaryControls card={card} />}
+                      {canShowWatchButton(card, viewerId) && (
+                        <WatchButton
+                          targetId={card.userId}
+                          watching={isWatching(card, overrides)}
+                          onOptimistic={setOverride}
+                        />
+                      )}
+                      {showMeeting && (
+                        <MeetingRequestButton
+                          targetId={card.userId}
+                          targetName={card.name}
+                          canAskAgain={canShowMeetingButton(card, viewerId)}
+                          request={request}
+                          setRequests={setRequests}
+                          refetch={refetchRequests}
+                        />
+                      )}
+                    </div>
+                  ) : undefined
+                }
+              />
+            );
+          })}
         </div>
       )}
     </div>

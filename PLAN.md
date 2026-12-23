@@ -272,7 +272,8 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **13. Xin gặp: trả lời nhanh + báo sếp** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: sếp trả lời "10 phút nữa"… (người xin nhận push, vẫn giữ chỗ); có người xin gặp thì sếp nhận push.
 - [x] **14. Thư ký** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: role `SECRETARY` đổi trạng thái thay sếp.
 - [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
-- [ ] **16. Xin gặp: nhân viên thấy kết quả** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: yêu cầu được "Mời vào" hoặc "Bỏ qua" vẫn hiện kết quả bên người xin tới khi bấm "Đã hiểu", xin lại, hoặc quá 2 giờ.
+- [x] **16. Xin gặp: nhân viên thấy kết quả** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: yêu cầu được "Mời vào" hoặc "Bỏ qua" vẫn hiện kết quả bên người xin tới khi bấm "Đã hiểu", xin lại, hoặc quá 2 giờ.
+- [x] **17. Làm gọn giao diện** (lead góp ý 2026-12-23) `[ui]`: hàng chờ lên trên bảng khi có người xin, số người chờ trên tiêu đề tab, dòng tóm tắt trạng thái, font Nunito, sửa lỗi bố cục ở 375px.
 
 ## Tiêu chí nghiệm thu
 
@@ -409,3 +410,5 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 14 [ui]: thư ký chỉ thấy nút trên thẻ BOSS (`card.isBoss`); chọn hẹn giờ trước rồi bấm trạng thái; không gửi `note` để server giữ ghi chú của sếp.
 - Bước 16: dòng đã xử lý giữ `outcome` + `resolvedAt` tối đa 2 giờ rồi scheduler xoá (khi đọc cũng bỏ qua), nên vẫn không có lịch sử; hàng chờ, `position` và danh sách của sếp chỉ tính dòng chưa có `outcome`.
 - Bước 16: "Đã hiểu" dùng chung `DELETE /api/meeting/[targetId]` và chỉ báo SSE cho chính người xin (hàng chờ không đổi). Xin lại sau khi có kết quả = yêu cầu mới, xếp cuối hàng, sếp được báo lại ngay (không vướng giới hạn 5 phút, vì sếp đã xử lý yêu cầu trước).
+- Bước 16 [ui]: "Xin gặp lại" gửi luôn lý do cũ; gửi yêu cầu không chờ hộp xin quyền thông báo; thẻ đang ẩn vẫn hiện/huỷ được yêu cầu đã có.
+- Bước 17: đổi font sang Nunito (next/font, latin + vietnamese) vì app đang rơi về Times New Roman và Geist không có bộ tiếng Việt; chip hẹn giờ xuống dòng thay vì cuộn ngang.

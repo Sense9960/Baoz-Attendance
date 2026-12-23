@@ -22,11 +22,11 @@ type Props = {
   onChange: (next: Duration) => void;
 };
 
-// Chips row + time input. Expects a parent with p-4 (the row bleeds to its edges).
+// Chips (wrapping, never cut off) + time input.
 export function DurationPicker({ value, disabled, onChange }: Props) {
   return (
     <>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label={ME_TEXT.durationGroup}>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={ME_TEXT.durationGroup}>
         {CHIPS.map(({ label, duration }) => {
           const active = sameDuration(value, duration);
           return (

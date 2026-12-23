@@ -1,8 +1,7 @@
 import { Download, KeyRound, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MeetingQueuePanel } from "@/components/MeetingQueuePanel";
-import { MyPresencePanel } from "@/components/MyPresencePanel";
+import { BossPanels } from "@/components/BossPanels";
 import { PresenceBoard } from "@/components/PresenceBoard";
 import { Button } from "@/components/ui/button";
 import { getSessionUser, signOut } from "@/lib/auth";
@@ -67,8 +66,7 @@ export default async function HomePage() {
         </nav>
       </header>
 
-      {canEdit && <MyPresencePanel />}
-      {canEdit && <MeetingQueuePanel />}
+      {canEdit && <BossPanels />}
 
       <PresenceBoard
         viewerId={user.id}

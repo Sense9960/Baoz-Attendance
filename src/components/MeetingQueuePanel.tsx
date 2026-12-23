@@ -8,11 +8,12 @@ import { MEETING_TEXT } from "@/lib/ui-text";
 import { apiJson } from "./api-client";
 import { formatWait, removeQueueItem } from "./meeting-logic";
 import { MeetingNotifyButton } from "./MeetingNotifyButton";
-import { useMeetingQueue } from "./useMeetingQueue";
+import type { useMeetingQueue } from "./useMeetingQueue";
+import { cn } from "@/lib/utils";
 
-// Boss/admin block: who asked to meet, oldest first.
-export function MeetingQueuePanel() {
-  const { items, setItems, loaded, loadFailed, refetch } = useMeetingQueue();
+// Boss/admin block: who asked to meet, oldest first. Collapses to one row when nobody waits.
+export function MeetingQueuePanel({ queue }: { queue: ReturnType<typeof useMeetingQueue> }) {
+  const { items, setItems, loaded, loadFailed, refetch } = queue;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -61,16 +62,28 @@ export function MeetingQueuePanel() {
     }
   }
 
+  const collapsed = items.length === 0 && !loadFailed;
+
+  // Children keep their positions in both layouts so MeetingNotifyButton is never remounted.
   return (
-    <Card className="gap-3 rounded-2xl p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
+    <Card
+      className={cn(
+        "rounded-2xl shadow-sm",
+        collapsed ? "flex-row flex-wrap items-center justify-between gap-2 px-4 py-2" : "gap-3 p-4",
+      )}
+    >
+      <div className={cn("flex items-center justify-between gap-2", collapsed && "sr-only")}>
         <h2 className="text-base font-semibold">{MEETING_TEXT.queueTitle}</h2>
         {items.length > 0 && (
           <span className="text-sm text-muted-foreground">{MEETING_TEXT.queueCount(items.length)}</span>
         )}
       </div>
 
-      {!loaded ? (
+      {collapsed ? (
+        <p className="text-sm text-muted-foreground" aria-busy={!loaded}>
+          {loaded ? MEETING_TEXT.queueEmpty : "…"}
+        </p>
+      ) : !loaded ? (
         <p className="text-sm text-muted-foreground" aria-busy="true">
           …
         </p>
@@ -83,8 +96,6 @@ export function MeetingQueuePanel() {
             {MEETING_TEXT.queueRetry}
           </Button>
         </div>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{MEETING_TEXT.queueEmpty}</p>
       ) : (
         <ol className="flex flex-col gap-3" aria-live="polite">
           {items.map((item) => {
@@ -148,10 +159,10 @@ export function MeetingQueuePanel() {
         </ol>
       )}
 
-      <MeetingNotifyButton />
+      <MeetingNotifyButton compact={collapsed} />
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="w-full text-sm text-destructive">
           {error}
         </p>
       )}

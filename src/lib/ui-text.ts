@@ -79,9 +79,15 @@ export const MEETING_TEXT = {
   pushEnable: "Bật thông báo",
   pushEnabling: "Đang bật…",
   pushOn: "Đã bật thông báo trên máy này ✓",
+  pushOnShort: "Đã bật thông báo",
   pushDenied: "Thông báo đang bị chặn. Hãy cho phép trong cài đặt trình duyệt.",
   pushNotConfigured: "Máy chủ chưa bật thông báo đẩy.",
   pushFailed: "Chưa bật được thông báo trên máy này.",
+  requesterPushDenied: "Thông báo đang bị chặn, hãy mở ứng dụng để xem phản hồi.",
+  invited: (name: string) => `${name} mời bạn vào`,
+  notNow: (name: string) => `${name} chưa gặp được lúc này`,
+  askAgain: "Xin gặp lại",
+  acknowledge: "Đã hiểu",
 } as const;
 
 export const ROLE_TEXT = {
@@ -178,6 +184,9 @@ export const ME_TEXT = {
   loading: "Đang tải…",
   reconnecting: "Mất kết nối, đang thử lại…",
   retry: "Thử lại",
+  summaryUntil: (time: string) => `tới ${time}`,
+  summaryNoTimer: "không hẹn giờ",
+  summaryHidden: "Đang ẩn: nhân viên không thấy trạng thái này.",
 } as const;
 
 export const INSTALL_TEXT = {

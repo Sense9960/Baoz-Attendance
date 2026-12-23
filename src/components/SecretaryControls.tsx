@@ -66,7 +66,7 @@ export function SecretaryControls({ card }: { card: PresenceCard }) {
               disabled={pending}
               onClick={() => void save(status)}
               className={cn(
-                "h-auto min-h-12 justify-start gap-2 rounded-xl border-2 px-3 text-left",
+                "h-auto min-h-12 justify-start gap-2 rounded-xl border-2 px-2.5 py-2 text-left",
                 status === "OFF" && "col-span-2",
                 active ? meta.tile : "border-border bg-background hover:bg-muted",
               )}

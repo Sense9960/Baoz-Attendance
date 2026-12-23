@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { ApiRequestError, apiJson } from "./api-client";
 import { type Duration, toTimerFields } from "./duration";
 import { DurationPicker } from "./DurationPicker";
+import { presenceSummary } from "./presence-format";
 import { shortcutKeyFor, statusFromShortcut } from "./status-shortcuts";
 import { VIEWER_CARD_EVENT } from "./viewer-card";
 
@@ -162,6 +163,16 @@ export function MyPresencePanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      {current && (
+        <div className="flex flex-col gap-0.5 px-1">
+          <p className="flex items-center gap-2 text-lg font-semibold">
+            <span aria-hidden className={cn("size-3 shrink-0 rounded-full", STATUS_META[current].dot)} />
+            {presenceSummary(current, me.until)}
+          </p>
+          {me.hidden && <p className="text-sm font-medium text-destructive">{ME_TEXT.summaryHidden}</p>}
+        </div>
+      )}
+
       <Card role="group" aria-labelledby="status-group" className={sectionClass}>
         <h2 id="status-group" className={headingClass}>
           {ME_TEXT.statusGroup}
@@ -181,20 +192,24 @@ export function MyPresencePanel() {
                 disabled={pending}
                 onClick={() => void save({ status })}
                 className={cn(
-                  "relative h-auto min-h-16 justify-start gap-3 rounded-xl border-2 px-3 text-left text-base font-medium",
+                  "relative h-auto min-h-16 justify-start gap-2 rounded-xl border-2 px-2.5 py-2 text-left text-base font-medium",
                   status === "OFF" && "col-span-2",
                   active ? meta.tile : "border-border bg-background hover:bg-muted",
                 )}
               >
                 <span aria-hidden className={cn("size-3.5 shrink-0 rounded-full", meta.dot)} />
-                <span className="whitespace-normal leading-tight">{meta.label}</span>
-                <kbd
-                  aria-hidden
-                  className="ml-auto hidden rounded border border-current/30 px-1.5 font-mono text-xs opacity-60 pointer-fine:inline"
-                >
-                  {shortcutKeyFor(status)}
-                </kbd>
-                {active && <Check aria-hidden className="absolute right-2.5 top-2.5 size-4" />}
+                <span className="min-w-0 whitespace-normal leading-tight">{meta.label}</span>
+                {/* One corner slot, out of the flow so the label keeps its width: ✓ or the shortcut key. */}
+                {active ? (
+                  <Check aria-hidden className="absolute top-1 right-1 size-3.5" />
+                ) : (
+                  <kbd
+                    aria-hidden
+                    className="absolute top-1 right-1 hidden rounded border border-current/30 px-1 font-mono text-[10px] leading-3 opacity-60 pointer-fine:inline"
+                  >
+                    {shortcutKeyFor(status)}
+                  </kbd>
+                )}
               </Button>
             );
           })}
