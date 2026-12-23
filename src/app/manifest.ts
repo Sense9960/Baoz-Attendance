@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { APP_TEXT } from "@/lib/ui-text";
 
 // Matches the light --background token in globals.css.
-const BACKGROUND = "#f1f5fa";
+const BACKGROUND = "#f8f3e8";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
