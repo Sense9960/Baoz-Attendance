@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,9 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BOARD_TEXT } from "@/lib/ui-text";
 import { canShowMeetingButton, requestForTarget } from "./meeting-logic";
 import { MeetingRequestButton } from "./MeetingRequestButton";
+import { SecretaryControls } from "./SecretaryControls";
 import { StatusCard } from "./StatusCard";
 import { useMeetingRequests } from "./useMeetingRequests";
 import { usePresenceStream } from "./usePresenceStream";
+import { cardSignature, VIEWER_CARD_EVENT } from "./viewer-card";
 import { WatchButton } from "./WatchButton";
 import { canShowWatchButton, isWatching, pruneOverrides, type WatchOverrides } from "./watch-logic";
 
@@ -18,15 +20,29 @@ import { canShowWatchButton, isWatching, pruneOverrides, type WatchOverrides } f
 export function PresenceBoard({
   viewerId,
   hideViewerCard = false,
+  canSetForOthers = false,
 }: {
   viewerId?: string;
   hideViewerCard?: boolean;
+  canSetForOthers?: boolean; // SECRETARY
 }) {
   const { cards: allCards, status, connected, reload } = usePresenceStream();
   // Status editors already see their own state in the panel above the board.
   const cards = hideViewerCard && viewerId ? allCards.filter((c) => c.userId !== viewerId) : allCards;
   const [overrides, setOverrides] = useState<WatchOverrides>({});
   const { requests, setRequests, refetch: refetchRequests } = useMeetingRequests();
+
+  // Tell the boss panel when the viewer's own card changes (the first value is skipped).
+  const viewerCard = allCards.find((c) => c.userId === viewerId);
+  const viewerSignature = viewerCard ? cardSignature(viewerCard) : null;
+  const lastSignature = useRef<string | null>(null);
+  useEffect(() => {
+    if (viewerSignature === null) return;
+    if (lastSignature.current !== null && lastSignature.current !== viewerSignature) {
+      window.dispatchEvent(new Event(VIEWER_CARD_EVENT));
+    }
+    lastSignature.current = viewerSignature;
+  }, [viewerSignature]);
 
   // Drop overrides once a card arrives carrying the same value.
   useEffect(() => {
@@ -81,8 +97,9 @@ export function PresenceBoard({
               key={card.userId}
               card={card}
               action={
-                canShowWatchButton(card, viewerId) || canShowMeetingButton(card, viewerId) ? (
+                canSetForOthers || canShowWatchButton(card, viewerId) || canShowMeetingButton(card, viewerId) ? (
                   <div className="flex flex-col gap-3">
+                    {canSetForOthers && card.isBoss && card.userId !== viewerId && <SecretaryControls card={card} />}
                     {canShowWatchButton(card, viewerId) && (
                       <WatchButton
                         targetId={card.userId}

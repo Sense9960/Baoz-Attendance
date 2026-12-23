@@ -268,9 +268,9 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
 - [x] **11. Xin gặp** (thêm theo yêu cầu 2026-12-21) `[backend]` + `[ui]`: bảng `MeetingRequest` (mỗi người 1 yêu cầu đang chờ / sếp, không lưu lịch sử), route `/api/meeting*`, SSE `meeting`; nhân viên bấm "Xin gặp" (kèm lý do tuỳ chọn), thấy mình đang thứ mấy, huỷ được; sếp thấy hàng chờ có tên, ai xin trước lên trước, bấm "Mời vào" (gửi push cho người đó) hoặc "Bỏ qua".
-- [ ] **12. Quản lý user & bảo mật đăng nhập** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: lệnh tạo admin đầu tiên, `/admin` thêm/sửa/khoá user + cấp lại mật khẩu, tự đổi mật khẩu ở `/account`, khoá/đổi quyền có hiệu lực ngay, giới hạn đăng nhập sai.
-- [ ] **13. Xin gặp: trả lời nhanh + báo sếp** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: sếp trả lời "10 phút nữa"… (người xin nhận push, vẫn giữ chỗ); có người xin gặp thì sếp nhận push.
-- [ ] **14. Thư ký** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: role `SECRETARY` đổi trạng thái thay sếp.
+- [x] **12. Quản lý user & bảo mật đăng nhập** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: lệnh tạo admin đầu tiên, `/admin` thêm/sửa/khoá user + cấp lại mật khẩu, tự đổi mật khẩu ở `/account`, khoá/đổi quyền có hiệu lực ngay, giới hạn đăng nhập sai.
+- [x] **13. Xin gặp: trả lời nhanh + báo sếp** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: sếp trả lời "10 phút nữa"… (người xin nhận push, vẫn giữ chỗ); có người xin gặp thì sếp nhận push.
+- [x] **14. Thư ký** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: role `SECRETARY` đổi trạng thái thay sếp.
 - [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
 
 ## Tiêu chí nghiệm thu
@@ -403,3 +403,6 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 13: câu trả lời lưu ở `MeetingRequest.reply` (tối đa 80 ký tự, câu mới đè câu cũ), mất cùng yêu cầu nên không có lịch sử.
 - Bước 14: thư ký chỉ đổi được người role BOSS đang trên bảng, không bật/tắt Ẩn; không gửi `note` thì giữ ghi chú của sếp (vì khi ẩn thư ký không thấy ghi chú). Thẻ có thêm `isBoss`.
 - Bước 9 (sửa lỗi 2026-12-23): `web-push` 4 là ESM không có default export, `import webpush` cho `undefined` nên push luôn bị tắt dù có khoá; đổi sang named import.
+- Bước 12 [ui]: đổi mật khẩu xong về `/login?changed=1`; khoá và đặt lại mật khẩu phải bấm xác nhận; `/admin` chuyển về `/` nếu không phải ADMIN.
+- Bước 13 [ui]: trả lời nhanh chỉ bằng chip có sẵn; đã cấp quyền thông báo thì tự đăng ký lại subscription khi mở hàng chờ.
+- Bước 14 [ui]: thư ký chỉ thấy nút trên thẻ BOSS (`card.isBoss`); chọn hẹn giờ trước rồi bấm trạng thái; không gửi `note` để server giữ ghi chú của sếp.

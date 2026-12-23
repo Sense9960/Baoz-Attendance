@@ -78,6 +78,8 @@ export function usePresenceStream(): UsePresenceStream {
         dispatch({ type: "disconnected" });
         // CONNECTING = the browser retries itself; CLOSED = it gave up, so we retry.
         if (es.readyState === EventSource.CLOSED) {
+          // A revoked session answers 401 here too: apiJson then goes to /login.
+          void fetchCards();
           clearTimeout(reopenTimer);
           reopenTimer = setTimeout(open, REOPEN_DELAY_MS);
         }

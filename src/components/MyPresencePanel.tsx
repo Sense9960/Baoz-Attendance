@@ -20,32 +20,10 @@ import { STATUS_META } from "@/lib/status-meta";
 import { ME_TEXT } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
 import { ApiRequestError, apiJson } from "./api-client";
-import { timeToUntilIso } from "./presence-format";
+import { type Duration, toTimerFields } from "./duration";
+import { DurationPicker } from "./DurationPicker";
 import { shortcutKeyFor, statusFromShortcut } from "./status-shortcuts";
-
-type Duration =
-  | { kind: "none" }
-  | { kind: "minutes"; minutes: number }
-  | { kind: "until"; time: string };
-
-const CHIPS: { label: string; duration: Duration }[] = [
-  { label: ME_TEXT.noTimer, duration: { kind: "none" } },
-  { label: ME_TEXT.minutes15, duration: { kind: "minutes", minutes: 15 } },
-  { label: ME_TEXT.minutes30, duration: { kind: "minutes", minutes: 30 } },
-  { label: ME_TEXT.hour1, duration: { kind: "minutes", minutes: 60 } },
-];
-
-function sameDuration(a: Duration, b: Duration): boolean {
-  if (a.kind !== b.kind) return false;
-  if (a.kind === "minutes" && b.kind === "minutes") return a.minutes === b.minutes;
-  return true;
-}
-
-function toTimerFields(d: Duration): Pick<PresenceUpdateInput, "minutes" | "until"> {
-  if (d.kind === "minutes") return { minutes: d.minutes };
-  if (d.kind === "until" && d.time) return { until: timeToUntilIso(d.time) };
-  return {};
-}
+import { VIEWER_CARD_EVENT } from "./viewer-card";
 
 export function MyPresencePanel() {
   const [me, setMe] = useState<MyPresence | null>(null);
@@ -70,6 +48,39 @@ export function MyPresencePanel() {
     void load();
   }, [load]);
 
+  // Latest values for the refresh listener; `saveSeq` drops a refresh overtaken by a save.
+  const latest = useRef({ me, note, pending });
+  latest.current = { me, note, pending };
+  const saveSeq = useRef(0);
+
+  // My card changed elsewhere (timer expired, secretary, another device): reload quietly.
+  useEffect(() => {
+    async function refresh() {
+      if (latest.current.pending) return; // the save response is authoritative
+      const seq = saveSeq.current;
+      try {
+        const data = await apiJson<MyPresence>("/api/presence/me");
+        const { me: before, note: draft } = latest.current;
+        if (seq !== saveSeq.current) return;
+        setMe(data);
+        if (draft.trim() === (before?.note ?? "")) setNote(data.note ?? ""); // keep a typed draft
+        if (before?.until && !data.until) setDuration({ kind: "none" });
+      } catch {
+        // keep what is shown; the next change or tab focus retries
+      }
+    }
+    const onChange = () => void refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    window.addEventListener(VIEWER_CARD_EVENT, onChange);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener(VIEWER_CARD_EVENT, onChange);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   // Optimistic: show the change at once, roll back when the request fails.
   async function save(patch: {
     status: Status;
@@ -90,6 +101,7 @@ export function MyPresencePanel() {
       ...toTimerFields(nextDuration),
     };
 
+    saveSeq.current += 1;
     setPending(true);
     setError(null);
     setMe({ ...me, status: patch.status, hidden: nextHidden });
@@ -147,7 +159,6 @@ export function MyPresencePanel() {
 
   const sectionClass = "gap-3 rounded-2xl p-4 shadow-sm";
   const headingClass = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
-  const chipClass = "h-11 shrink-0 rounded-full px-4 text-sm font-medium";
 
   return (
     <div className="flex flex-col gap-4">
@@ -192,55 +203,14 @@ export function MyPresencePanel() {
 
       <Card className={sectionClass}>
         <h2 className={headingClass}>{ME_TEXT.durationGroup}</h2>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label={ME_TEXT.durationGroup}>
-          {CHIPS.map(({ label, duration: d }) => {
-            const active = sameDuration(duration, d);
-            return (
-              <Button
-                key={label}
-                type="button"
-                variant={active ? "default" : "outline"}
-                role="radio"
-                aria-checked={active}
-                disabled={pending}
-                className={chipClass}
-                onClick={() => {
-                  setDuration(d);
-                  if (current) void save({ status: current, duration: d });
-                }}
-              >
-                {label}
-              </Button>
-            );
-          })}
-          <Button
-            type="button"
-            variant={duration.kind === "until" ? "default" : "outline"}
-            role="radio"
-            aria-checked={duration.kind === "until"}
-            disabled={pending}
-            className={chipClass}
-            onClick={() => setDuration({ kind: "until", time: duration.kind === "until" ? duration.time : "" })}
-          >
-            {ME_TEXT.untilTime}
-          </Button>
-        </div>
-        {duration.kind === "until" && (
-          <Label className="gap-3">
-            {ME_TEXT.untilTimeLabel}
-            <Input
-              type="time"
-              value={duration.time}
-              disabled={pending}
-              onChange={(e) => {
-                const next: Duration = { kind: "until", time: e.target.value };
-                setDuration(next);
-                if (current && e.target.value) void save({ status: current, duration: next });
-              }}
-              className="h-11 w-auto rounded-xl px-3"
-            />
-          </Label>
-        )}
+        <DurationPicker
+          value={duration}
+          disabled={pending}
+          onChange={(next) => {
+            setDuration(next);
+            if (current && !(next.kind === "until" && !next.time)) void save({ status: current, duration: next });
+          }}
+        />
       </Card>
 
       <Card className={sectionClass}>

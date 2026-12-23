@@ -1,21 +1,29 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LOGIN_TEXT } from "@/lib/ui-text";
+import { ACCOUNT_TEXT, LOGIN_TEXT } from "@/lib/ui-text";
 import { loginAction, type LoginState } from "./actions";
 
 const inputClass = "h-12 rounded-xl bg-background px-3";
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
+  const passwordChanged = useSearchParams().get("changed") === "1";
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
+
+      {passwordChanged && !state.error && (
+        <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm font-medium">
+          {ACCOUNT_TEXT.changed}
+        </p>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">{LOGIN_TEXT.email}</Label>

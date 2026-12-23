@@ -140,6 +140,11 @@ export function MeetingRequestButton({ targetId, request, setRequests, refetch }
             <Check aria-hidden className="size-4 shrink-0" />
             <span role="status">{position === null ? MEETING_TEXT.sending : positionLabel(position)}</span>
           </p>
+          {request.reply && (
+            <p role="status" className="rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium break-words">
+              {MEETING_TEXT.reply}: {request.reply}
+            </p>
+          )}
           {request.reason && (
             <p className="line-clamp-2 text-sm text-muted-foreground">
               {MEETING_TEXT.yourReason}: {request.reason}

@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { MeetingQueue } from "@/lib/presence-contract";
+import { MEETING_REPLY_PRESETS, type MeetingQueue } from "@/lib/presence-contract";
 import { MEETING_TEXT } from "@/lib/ui-text";
 import { apiJson } from "./api-client";
 import { formatWait, removeQueueItem } from "./meeting-logic";
+import { MeetingNotifyButton } from "./MeetingNotifyButton";
 import { useMeetingQueue } from "./useMeetingQueue";
 
 // Boss/admin block: who asked to meet, oldest first.
@@ -36,6 +37,23 @@ export function MeetingQueuePanel() {
       setItems(next.items);
     } catch {
       setItems(snapshot);
+      setError(MEETING_TEXT.error);
+      void refetch();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function reply(id: string, text: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const next = await apiJson<MeetingQueue>(`/api/meeting/queue/${encodeURIComponent(id)}/reply`, {
+        method: "POST",
+        body: JSON.stringify({ reply: text }),
+      });
+      setItems(next.items);
+    } catch {
       setError(MEETING_TEXT.error);
       void refetch();
     } finally {
@@ -85,6 +103,24 @@ export function MeetingQueuePanel() {
                     ? MEETING_TEXT.justNow
                     : MEETING_TEXT.waited(formatWait(item.createdAt, now))}
                 </p>
+                <div role="group" aria-label={MEETING_TEXT.replyGroup(item.requesterName)} className="flex flex-col gap-1.5">
+                  <p className="text-xs text-muted-foreground">{MEETING_TEXT.replyLabel}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {MEETING_REPLY_PRESETS.map((preset) => (
+                      <Button
+                        key={preset}
+                        type="button"
+                        variant={item.reply === preset ? "default" : "outline"}
+                        aria-pressed={item.reply === preset}
+                        className="h-11 rounded-full px-4"
+                        disabled={busy}
+                        onClick={() => void reply(item.id, preset)}
+                      >
+                        {preset}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex gap-2">
                   <Button
                     size="lg"
@@ -111,6 +147,8 @@ export function MeetingQueuePanel() {
           })}
         </ol>
       )}
+
+      <MeetingNotifyButton />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

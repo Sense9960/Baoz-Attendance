@@ -17,6 +17,10 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
     cache: "no-store",
   });
   if (!res.ok) {
+    // Session ended (expired, revoked, account locked): back to the sign-in page.
+    if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+      window.location.assign("/login");
+    }
     let message = res.statusText;
     try {
       message = ((await res.json()) as ApiError).error ?? message;
