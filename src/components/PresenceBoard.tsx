@@ -31,6 +31,14 @@ export function PresenceBoard({
   const cards = hideViewerCard && viewerId ? allCards.filter((c) => c.userId !== viewerId) : allCards;
   const [overrides, setOverrides] = useState<WatchOverrides>({});
   const { requests, setRequests, refetch: refetchRequests } = useMeetingRequests();
+  // Targets whose "Xin gặp" form is open: it stays (with the typed text) if they hide.
+  const [drafting, setDrafting] = useState<readonly string[]>([]);
+  const setDraft = useCallback((targetId: string, open: boolean) => {
+    setDrafting((prev) => {
+      const rest = prev.filter((id) => id !== targetId);
+      return open ? [...rest, targetId] : rest;
+    });
+  }, []);
 
   // Tell the boss panel when the viewer's own card changes (the first value is skipped).
   const viewerCard = allCards.find((c) => c.userId === viewerId);
@@ -97,7 +105,7 @@ export function PresenceBoard({
         <div className="flex flex-col gap-4" aria-live="polite">
           {cards.map((card) => {
             const request = requestForTarget(requests, card.userId);
-            const showMeeting = canShowMeetingButton(card, viewerId, !!request);
+            const showMeeting = canShowMeetingButton(card, viewerId, !!request || drafting.includes(card.userId));
             return (
               <StatusCard
                 key={card.userId}
@@ -121,6 +129,7 @@ export function PresenceBoard({
                           request={request}
                           setRequests={setRequests}
                           refetch={refetchRequests}
+                          onEditingChange={setDraft}
                         />
                       )}
                     </div>

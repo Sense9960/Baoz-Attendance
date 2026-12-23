@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 17:20 | step 20 (ui) phần 2 | thông báo dùng `tag` từ payload; hết phiên về /login có câu giải thích và quay lại trang cũ; "Báo khi rảnh" gửi ngay, không chờ hộp xin quyền; sếp bật Ẩn không làm mất lý do đang gõ | khoá nv1 khi đang mở `/` → về /login thấy "Phiên đăng nhập đã hết"; boss bật Ẩn khi nv1 đang gõ → form còn | chưa thử trên trình duyệt; BE chưa gửi `tag`
 2026-12-23 17:00 | step 20 (ui) phần 1 | đổi trạng thái thì xoá ghi chú cũ (giữ chữ đang gõ dở); giờ "Tới giờ" chỉ lưu khi bấm "Đặt giờ"/Enter; giờ sang ngày sau ghi "ngày mai" | đặt ghi chú → chuyển Có mặt: ghi chú mất; chọn giờ đã qua: hiện "tới HH:mm ngày mai" | chưa thử trên trình duyệt
 2026-12-23 15:39 | step 19 (ui) | Form đăng nhập, đổi mật khẩu, tài khoản báo lỗi tiếng Việt ngay dưới ô (thay câu của trình duyệt); sai mật khẩu không còn xoá email; thêm trang 404 và trang lỗi tiếng Việt | Bấm Đăng nhập khi thiếu mật khẩu: hiện "Bạn chưa nhập mật khẩu.", con trỏ vào ô mật khẩu; mở /abc: trang 404 tiếng Việt | Chưa thử trên điện thoại thật
 2026-12-23 16:00 | step 16-17 [ui] | kết quả Xin gặp cho nhân viên; hàng chờ lên đầu + số trên tab; tóm tắt trạng thái; font Nunito; sửa bố cục 375px | nv1 xin gặp → boss bấm Mời vào → nv1 thấy lời mời; tab boss hiện "(1) Office Status" | lead đang xem bằng mắt; chưa push

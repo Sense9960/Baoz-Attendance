@@ -13,6 +13,7 @@ export const LOGIN_TEXT = {
   submit: "Đăng nhập",
   submitting: "Đang đăng nhập…",
   invalid: "Sai email hoặc mật khẩu.",
+  expired: "Phiên đăng nhập đã hết. Hãy đăng nhập lại.",
   throttled: "Thử sai quá nhiều lần. Đợi 15 phút rồi thử lại.",
 } as const;
 
@@ -34,6 +35,7 @@ export const ERROR_PAGE_TEXT = {
 } as const;
 
 export const COMMON_TEXT = {
+  offline: "Mất kết nối mạng. Kiểm tra mạng rồi thử lại.",
   hello: "Xin chào",
   signOut: "Đăng xuất",
 } as const;
@@ -50,6 +52,7 @@ export const BOARD_TEXT = {
 } as const;
 
 export const WATCH_TEXT = {
+  subscribing: "Đang đăng ký…",
   notify: "Báo khi rảnh",
   error: "Không thực hiện được. Thử lại.",
   alreadyAvailable: "Người này vừa chuyển sang Có mặt.",
@@ -63,6 +66,7 @@ export const WATCH_TEXT = {
 } as const;
 
 export const MEETING_TEXT = {
+  targetHidden: (name: string) => `${name} vừa ẩn trạng thái nên chưa gửi được. Chữ bạn gõ vẫn được giữ.`,
   request: "Xin gặp",
   reasonLabel: "Lý do (không bắt buộc)",
   reasonPlaceholder: "Ví dụ: Cần chữ ký hợp đồng",

@@ -25,12 +25,12 @@ export function WatchButton({ targetId, watching, onOptimistic }: Props) {
   async function subscribe() {
     setPending(true);
     setError(null);
-    onOptimistic(targetId, true);
+    // Asked inside the tap (iOS requires it); the registration does not wait for the answer.
+    const push = ensurePushSubscription();
     try {
-      // Permission prompt must run first, straight from the click.
-      const push = await ensurePushSubscription();
       await apiJson<WatchResult>(`/api/watch/${encodeURIComponent(targetId)}`, { method: "POST" });
-      setHint(pushResultToHint(push));
+      onOptimistic(targetId, true);
+      void push.then((result) => setHint(pushResultToHint(result)));
     } catch (err) {
       onOptimistic(targetId, undefined);
       setError(watchErrorMessage(err instanceof ApiRequestError ? err.status : undefined));
@@ -69,7 +69,7 @@ export function WatchButton({ targetId, watching, onOptimistic }: Props) {
       ) : (
         <Button size="lg" className="h-12 w-full gap-2 rounded-xl text-base" disabled={pending} onClick={subscribe}>
           <BellRing aria-hidden className="size-5" />
-          {WATCH_TEXT.notify}
+          {pending ? WATCH_TEXT.subscribing : WATCH_TEXT.notify}
         </Button>
       )}
 

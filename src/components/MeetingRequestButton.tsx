@@ -36,11 +36,18 @@ type Props = {
   // Optimistic list owned by the board (useMeetingRequests).
   setRequests: (updater: (prev: MyMeetingRequest[]) => MyMeetingRequest[]) => void;
   refetch: () => Promise<void>;
+  onEditingChange: (targetId: string, editing: boolean) => void;
 };
 
-export function MeetingRequestButton({ targetId, targetName, canAskAgain, request, setRequests, refetch }: Props) {
+export function MeetingRequestButton({ targetId, targetName, canAskAgain, request, setRequests, refetch, onEditingChange }: Props) {
   const inputId = useId();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  const setEditing = (next: boolean) => {
+    setEditingState(next);
+    onEditingChange(targetId, next);
+  };
+  // They hid while this new request was being typed.
+  const blocked = !request && !canAskAgain;
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +63,7 @@ export function MeetingRequestButton({ targetId, targetName, canAskAgain, reques
   }
 
   function submit() {
-    if (tooLong) return;
+    if (tooLong || blocked) return;
     const trimmed = reason.trim();
     void send(trimmed === "" ? null : trimmed);
   }
@@ -167,8 +174,13 @@ export function MeetingRequestButton({ targetId, targetName, canAskAgain, reques
           >
             {reasonCounter(reason)}
           </p>
+          {blocked && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {MEETING_TEXT.targetHidden(targetName)}
+            </p>
+          )}
           <div className="flex gap-2">
-            <Button type="submit" size="lg" className="h-11 flex-1" disabled={pending || tooLong}>
+            <Button type="submit" size="lg" className="h-11 flex-1" disabled={pending || tooLong || blocked}>
               {request ? MEETING_TEXT.update : MEETING_TEXT.send}
             </Button>
             <Button

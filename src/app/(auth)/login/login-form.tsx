@@ -14,7 +14,9 @@ const NO_ERRORS: LoginErrors = { email: null, password: null };
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
-  const passwordChanged = useSearchParams().get("changed") === "1";
+  const params = useSearchParams();
+  const passwordChanged = params.get("changed") === "1";
+  const expired = params.get("expired") === "1";
   // Controlled: React empties uncontrolled fields after the action, so a wrong password
   // would also cost the user the email they typed.
   const [email, setEmail] = useState("");
@@ -44,6 +46,12 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       {passwordChanged && !state.error && (
         <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm font-medium">
           {ACCOUNT_TEXT.changed}
+        </p>
+      )}
+
+      {expired && !state.error && (
+        <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm font-medium">
+          {LOGIN_TEXT.expired}
         </p>
       )}
 

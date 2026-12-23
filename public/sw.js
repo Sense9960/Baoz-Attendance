@@ -21,7 +21,7 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      tag: "presence-available",
+      tag: data.tag || "presence-available",
       renotify: true,
       data: { url: data.url || "/" },
     }),
