@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 18:00 | step 18 [ui] | link manifest có `crossorigin="use-credentials"` (manifest chuyển sang route handler), 335 test + build qua | sau deploy: DevTools → Application → Manifest không còn lỗi 302 | icon do trình duyệt tự tải, chưa kiểm được sau Cloudflare Access
 2026-12-23 15:25 | step 18 (backend) | nhánh `cloudflare`: Workers + D1, app trong một Durable Object, scheduler bằng alarm 30 giây, card SSE nạp một lần mỗi sự kiện, sửa lỗi ghi chú giống ngày giờ làm API trả 500, lệnh tạo admin ghi vào D1 | `npm run cf:build` → `npm run db:migrate` → `npm run cf:dev` → đặt "Đang họp" có hẹn giờ, đóng hết tab, hết giờ thì mở lại thấy "Có mặt" | chưa thử Web Push tới điện thoại thật
 2026-12-23 16:00 | step 16-17 [ui] | kết quả Xin gặp cho nhân viên; hàng chờ lên đầu + số trên tab; tóm tắt trạng thái; font Nunito; sửa bố cục 375px | nv1 xin gặp → boss bấm Mời vào → nv1 thấy lời mời; tab boss hiện "(1) Office Status" | lead đang xem bằng mắt; chưa push
 2026-12-23 09:55 | step 16 (backend) | nhân viên biết kết quả Xin gặp: cột `outcome`/`resolvedAt` (migration `meeting_outcome`, chỉ thêm), Mời vào/Bỏ qua đánh dấu thay vì xoá, `MyMeetingRequest.outcome`, scheduler xoá sau 2 giờ | `npm run db:migrate` → nv1 xin gặp, boss bấm "Bỏ qua" → `GET /api/meeting` của nv1 có `outcome: "dismissed"`, `position: 0`; hàng chờ của boss không còn nv1 | UI bước 16 (phiên kia)

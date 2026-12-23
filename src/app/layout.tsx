@@ -32,6 +32,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={`${nunito.variable} ${geistMono.variable}`}>
+      <head>
+        {/* use-credentials: send the Cloudflare Access cookie with the manifest request. */}
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+      </head>
       <body className="antialiased">
         {children}
         <RegisterServiceWorker />

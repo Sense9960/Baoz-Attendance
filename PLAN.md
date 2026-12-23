@@ -421,3 +421,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 18: adapter D1 đoán kiểu dữ liệu theo giá trị, nên ghi chú giống ngày giờ từng làm hỏng API; `lib/d1-column-types.ts` chỉ cho các cột ngày giờ thật được coi là ngày giờ.
 - Bước 18: SQLite không giới hạn độ dài cột; giới hạn do Zod kiểm tra ở mọi đường ghi. Tên được sắp xếp bằng `localeCompare("vi")` vì SQLite xếp "Đ" sau "Z".
 - Bước 18: `worker.ts` tự ghi `x-forwarded-proto`, `x-forwarded-host`, `x-forwarded-for` (từ `cf-connecting-ip`), không tin giá trị client gửi.
+- Bước 18 [ui]: manifest chuyển từ `app/manifest.ts` sang `app/manifest.webmanifest/route.ts` vì Next tự chèn link không có `crossorigin`; link duy nhất nằm trong `layout.tsx`.
