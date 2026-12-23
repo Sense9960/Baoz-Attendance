@@ -2,11 +2,12 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROLE_VALUES, type AdminUser, type Role } from "@/lib/account-contract";
-import { ADMIN_TEXT, ROLE_TEXT } from "@/lib/ui-text";
+import { ADMIN_TEXT, FORM_TEXT, ROLE_TEXT } from "@/lib/ui-text";
 import { canBeOnBoard } from "./admin-logic";
+import { emailError } from "./form-errors";
+import { FormField } from "./FormField";
 
 export type UserFormValues = { name: string; title: string; email: string; role: Role; showStatus: boolean };
 
@@ -30,50 +31,61 @@ export function UserForm({ user, lockRole = false, pending, onSubmit, onCancel }
     role: user?.role ?? "STAFF",
     showStatus: user?.showStatus ?? false,
   });
+  const [errors, setErrors] = useState<{ name?: string | null; email?: string | null }>({});
   const set = (patch: Partial<UserFormValues>) => setValues((v) => ({ ...v, ...patch }));
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const found = {
+      name: values.name.trim() ? null : FORM_TEXT.nameMissing,
+      email: user ? null : emailError(values.email),
+    };
+    setErrors(found);
+    if (found.name || found.email) {
+      const invalid = `${id}-${found.name ? "name" : "email"}`;
+      [...e.currentTarget.querySelectorAll("input")].find((input) => input.id === invalid)?.focus();
+      return;
+    }
     onSubmit({ ...values, showStatus: canBeOnBoard(values.role) && values.showStatus });
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-name`}>{ADMIN_TEXT.name}</Label>
-        <Input
-          id={`${id}-name`}
-          required
-          maxLength={100}
-          value={values.name}
-          onChange={(e) => set({ name: e.target.value })}
-          className={fieldClass}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-title`}>{ADMIN_TEXT.jobTitle}</Label>
-        <Input
-          id={`${id}-title`}
-          maxLength={100}
-          value={values.title}
-          onChange={(e) => set({ title: e.target.value })}
-          className={fieldClass}
-        />
-      </div>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+      <FormField
+        id={`${id}-name`}
+        label={ADMIN_TEXT.name}
+        maxLength={100}
+        value={values.name}
+        onChange={(e) => {
+          set({ name: e.target.value });
+          setErrors((v) => ({ ...v, name: null }));
+        }}
+        error={errors.name}
+        className={fieldClass}
+      />
+      <FormField
+        id={`${id}-title`}
+        label={ADMIN_TEXT.jobTitle}
+        maxLength={100}
+        value={values.title}
+        onChange={(e) => set({ title: e.target.value })}
+        className={fieldClass}
+      />
       {!user && (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-email`}>{ADMIN_TEXT.email}</Label>
-          <Input
-            id={`${id}-email`}
-            type="email"
-            required
-            maxLength={254}
-            autoComplete="off"
-            value={values.email}
-            onChange={(e) => set({ email: e.target.value })}
-            className={fieldClass}
-          />
-        </div>
+        <FormField
+          id={`${id}-email`}
+          type="email"
+          label={ADMIN_TEXT.email}
+          maxLength={254}
+          autoComplete="off"
+          value={values.email}
+          onChange={(e) => {
+            set({ email: e.target.value });
+            setErrors((v) => ({ ...v, email: null }));
+          }}
+          error={errors.email}
+          className={fieldClass}
+        />
       )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-role`}>{ADMIN_TEXT.role}</Label>

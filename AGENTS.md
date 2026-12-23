@@ -62,6 +62,7 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - Lưu thời gian theo UTC; hiển thị theo giờ Asia/Ho_Chi_Minh.
 - Chữ trên giao diện bằng tiếng Việt, gom vào `lib/status-meta.ts` / file hằng số;
   tên biến, comment và commit message bằng tiếng Anh.
+- Form: dùng `components/FormField.tsx` trong `<form noValidate>`, câu báo lỗi lấy từ `lib/ui-text.ts`; không dùng `required` hay câu mặc định của trình duyệt.
 - Không thêm thư viện nào ngoài danh sách trong PLAN.md khi chưa hỏi trước.
 
 ## Quy tắc quyền riêng tư (bắt buộc)

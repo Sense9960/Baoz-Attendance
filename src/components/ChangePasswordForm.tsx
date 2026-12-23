@@ -2,12 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PASSWORD_MIN_LENGTH, type ChangePasswordInput } from "@/lib/account-contract";
 import { ACCOUNT_TEXT } from "@/lib/ui-text";
-import { passwordFormError } from "./account-logic";
+import { passwordFieldErrors, type PasswordField } from "./account-logic";
 import { ApiRequestError, apiJson } from "./api-client";
+import { FormField } from "./FormField";
 
 const FIELDS = [
   { id: "current", label: ACCOUNT_TEXT.current, autoComplete: "current-password" },
@@ -19,12 +18,18 @@ export function ChangePasswordForm() {
   const [values, setValues] = useState({ current: "", next: "", confirm: "" });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<PasswordField, string>>>({});
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const problem = passwordFormError(values.current, values.next, values.confirm);
-    setError(problem);
-    if (problem) return;
+    const found = passwordFieldErrors(values);
+    setFieldErrors(found);
+    setError(null);
+    const first = FIELDS.find((field) => found[field.id]);
+    if (first) {
+      e.currentTarget.querySelector<HTMLInputElement>(`#${first.id}`)?.focus();
+      return;
+    }
     setPending(true);
     const body: ChangePasswordInput = { currentPassword: values.current, newPassword: values.next };
     try {
@@ -39,20 +44,22 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {FIELDS.map((field) => (
-        <div key={field.id} className="flex flex-col gap-1.5">
-          <Label htmlFor={field.id}>{field.label}</Label>
-          <Input
-            id={field.id}
-            type="password"
-            autoComplete={field.autoComplete}
-            required
-            value={values[field.id]}
-            onChange={(e) => setValues((v) => ({ ...v, [field.id]: e.target.value }))}
-            className="h-12 rounded-xl bg-background px-3"
-          />
-        </div>
+        <FormField
+          key={field.id}
+          id={field.id}
+          type="password"
+          label={field.label}
+          autoComplete={field.autoComplete}
+          value={values[field.id]}
+          onChange={(e) => {
+            setValues((v) => ({ ...v, [field.id]: e.target.value }));
+            setFieldErrors((v) => ({ ...v, [field.id]: undefined }));
+          }}
+          error={fieldErrors[field.id]}
+          className="h-12 rounded-xl bg-background px-3"
+        />
       ))}
       <p className="text-xs text-muted-foreground">{ACCOUNT_TEXT.hint(PASSWORD_MIN_LENGTH)}</p>
       {error && (

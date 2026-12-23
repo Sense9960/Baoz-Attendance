@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 15:39 | step 19 (ui) | Form đăng nhập, đổi mật khẩu, tài khoản báo lỗi tiếng Việt ngay dưới ô (thay câu của trình duyệt); sai mật khẩu không còn xoá email; thêm trang 404 và trang lỗi tiếng Việt | Bấm Đăng nhập khi thiếu mật khẩu: hiện "Bạn chưa nhập mật khẩu.", con trỏ vào ô mật khẩu; mở /abc: trang 404 tiếng Việt | Chưa thử trên điện thoại thật
 2026-12-23 18:00 | step 18 [ui] | link manifest có `crossorigin="use-credentials"` (manifest chuyển sang route handler), 335 test + build qua | sau deploy: DevTools → Application → Manifest không còn lỗi 302 | icon do trình duyệt tự tải, chưa kiểm được sau Cloudflare Access
 2026-12-23 15:25 | step 18 (backend) | nhánh `cloudflare`: Workers + D1, app trong một Durable Object, scheduler bằng alarm 30 giây, card SSE nạp một lần mỗi sự kiện, sửa lỗi ghi chú giống ngày giờ làm API trả 500, lệnh tạo admin ghi vào D1 | `npm run cf:build` → `npm run db:migrate` → `npm run cf:dev` → đặt "Đang họp" có hẹn giờ, đóng hết tab, hết giờ thì mở lại thấy "Có mặt" | chưa thử Web Push tới điện thoại thật
 2026-12-23 16:00 | step 16-17 [ui] | kết quả Xin gặp cho nhân viên; hàng chờ lên đầu + số trên tab; tóm tắt trạng thái; font Nunito; sửa bố cục 375px | nv1 xin gặp → boss bấm Mời vào → nv1 thấy lời mời; tab boss hiện "(1) Office Status" | lead đang xem bằng mắt; chưa push
