@@ -122,7 +122,8 @@ export const meetingRequestSchema = z.object({
 });
 export type MeetingRequestInput = z.input<typeof meetingRequestSchema>;
 
-// One of the signed-in user's own pending requests. `position` is 1-based (1 = next).
+// One of the signed-in user's own requests. `position` is 1-based (1 = next), or 0 once it
+// has an `outcome` (see step 16).
 // GET /api/meeting → MyMeetingRequests; POST /api/meeting/[targetId] → MyMeetingRequest.
 // POST errors: 400 requesting yourself, 404 unknown target / not on the board.
 export type MyMeetingRequest = {
@@ -130,17 +131,18 @@ export type MyMeetingRequest = {
   position: number;
   reason: string | null;
   reply: string | null; // step 13: the target's latest quick reply ("10 phút nữa")
+  outcome: "invited" | "dismissed" | null; // step 16: null = still waiting
   createdAt: string;
 };
 export type MyMeetingRequests = { requests: MyMeetingRequest[] };
 
-// DELETE /api/meeting/[targetId] (requester cancels; idempotent).
+// DELETE /api/meeting/[targetId] (requester cancels, or acknowledges an outcome; idempotent).
 export type MeetingCancelResult = { targetId: string; requested: false };
 
 // The signed-in BOSS/ADMIN's own queue, oldest request first.
 // GET /api/meeting/queue → MeetingQueue.
 // POST /api/meeting/queue/[requestId]/invite → sends Web Push "… mời bạn vào" to the
-//   requester, removes the request, returns the new MeetingQueue.
+//   requester, takes the request off the queue, returns the new MeetingQueue.
 // DELETE /api/meeting/queue/[requestId] → dismisses (no push), returns the new MeetingQueue.
 // Both 404 when the request does not exist or is not in the caller's queue.
 export type MeetingQueueItem = {
@@ -166,6 +168,14 @@ export const meetingReplySchema = z.object({
   reply: z.string().trim().min(1).max(MEETING_REPLY_MAX_LENGTH),
 });
 export type MeetingReplyInput = z.input<typeof meetingReplySchema>;
+
+// ---- Step 16: the requester sees the outcome ----
+// Inviting / dismissing takes the request off the boss's queue but keeps it for the requester
+// with `outcome` set and `position` 0, for MEETING_OUTCOME_TTL_MS at most (then it is deleted;
+// no history). The requester learns it over SSE (`meeting`); only an invite sends a push.
+// "Đã hiểu" = DELETE /api/meeting/[targetId]. POST again while an outcome is shown starts a
+// NEW request: new createdAt, last in the queue, reply and outcome null, the boss is notified.
+export const MEETING_OUTCOME_TTL_MS = 2 * 60 * 60_000;
 
 // ---- Step 14: SECRETARY role ----
 // PUT /api/presence/[userId] is open to ADMIN (anyone) and SECRETARY (only a BOSS on the

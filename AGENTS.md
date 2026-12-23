@@ -45,7 +45,7 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - Mọi thay đổi trạng thái đều phải đi qua `setPresence()` trong `lib/presence.ts`
   (hàm này ghi DB, phát sự kiện SSE và kích hoạt push). Không được ghi bảng
   `PresenceStatus` ở bất kỳ chỗ nào khác. Watch chỉ bị lấy và xoá trong `takeWatcherIds()`, gọi từ `setPresence()`.
-- Chỉ `lib/meeting.ts` ghi bảng `MeetingRequest`; chỉ người được xin gặp quản lý hàng chờ của mình; không lưu lịch sử, không log lý do hay ai xin gặp ai.
+- Chỉ `lib/meeting.ts` ghi bảng `MeetingRequest`; chỉ người được xin gặp quản lý hàng chờ của mình; không lưu lịch sử (yêu cầu đã có `outcome` bị xoá sau 2 giờ), không log lý do hay ai xin gặp ai. Hàng chờ luôn lọc `outcome: null`.
 - Chỉ `lib/users.ts` (và seed, `scripts/create-admin.mjs`) ghi bảng `User`. Khoá, không xoá. Đổi mật khẩu hoặc khoá thì phải tăng `sessionVersion` và gọi `publishSessionRevoked()`.
 - Không lấy role từ JWT/`auth()`: luôn dùng `getSessionUser()` hoặc `requireRole()` (đọc DB). Trang phải chuyển sang `/account` khi `mustChangePassword`.
 - Role `SECRETARY` = STAFF + đổi trạng thái của BOSS qua `setPresenceFor()`; không được đổi `hidden`.
@@ -80,4 +80,4 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 ## Ngoài phạm vi
 Hàng chờ "Xin gặp", đồng bộ lịch Outlook/Google, cảm biến và
 Home Assistant, đăng nhập Microsoft 365. Không làm những phần này.
-Ngoại lệ người dùng đã duyệt: "Xin gặp" (bước 11, 13) và đồng bộ lịch (bước 15 trong PLAN.md).
+Ngoại lệ người dùng đã duyệt: "Xin gặp" (bước 11, 13, 16) và đồng bộ lịch (bước 15 trong PLAN.md).

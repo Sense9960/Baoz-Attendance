@@ -1,10 +1,12 @@
 // In-process scheduler (started once from instrumentation.ts). Every 30 s one tick:
 //  1. auto-off: once per local day, at/after AUTO_OFF_TIME (Asia/Ho_Chi_Minh), every
 //     status not OFF and not changed since today's cutoff becomes OFF;
-//  2. expiry: statuses whose `until` passed revert to the user's defaultStatus.
-// Both go through setPresence() (via helpers in lib/presence.ts), so SSE (and push,
+//  2. expiry: statuses whose `until` passed revert to the user's defaultStatus;
+//  3. "Xin gặp" outcomes older than 2 hours are deleted.
+// 1 and 2 go through setPresence() (via helpers in lib/presence.ts), so SSE (and push,
 // step 9) fire exactly as for a manual change. Logs carry messages only — no notes,
 // no watchers, no user ids.
+import { purgeResolvedMeetings } from "@/lib/meeting";
 import {
   autoOffPresenceIfDue,
   expirePresenceIfDue,
@@ -134,7 +136,7 @@ async function forEachUser(
   return { changed, failed };
 }
 
-// One scheduler tick: auto-off (if due) then expiry. Never throws: each phase catches
+// One scheduler tick: auto-off (if due), expiry, then the meeting cleanup. Never throws: each phase catches
 // and logs on its own.
 export async function runSchedulerTick(now: Date = new Date()): Promise<TickResult> {
   const result: TickResult = { expired: 0, autoOff: 0, autoOffRan: false };
@@ -167,6 +169,12 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<TickResu
     result.expired = (await forEachUser(ids, (id) => expirePresenceIfDue(id, now), "Scheduler expiry failed")).changed;
   } catch (err) {
     logError("Scheduler expiry failed", err);
+  }
+
+  try {
+    await purgeResolvedMeetings(now);
+  } catch (err) {
+    logError("Scheduler meeting cleanup failed", err);
   }
 
   return result;

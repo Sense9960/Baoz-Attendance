@@ -272,6 +272,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **13. Xin gặp: trả lời nhanh + báo sếp** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: sếp trả lời "10 phút nữa"… (người xin nhận push, vẫn giữ chỗ); có người xin gặp thì sếp nhận push.
 - [x] **14. Thư ký** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: role `SECRETARY` đổi trạng thái thay sếp.
 - [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
+- [ ] **16. Xin gặp: nhân viên thấy kết quả** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: yêu cầu được "Mời vào" hoặc "Bỏ qua" vẫn hiện kết quả bên người xin tới khi bấm "Đã hiểu", xin lại, hoặc quá 2 giờ.
 
 ## Tiêu chí nghiệm thu
 
@@ -406,3 +407,5 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 12 [ui]: đổi mật khẩu xong về `/login?changed=1`; khoá và đặt lại mật khẩu phải bấm xác nhận; `/admin` chuyển về `/` nếu không phải ADMIN.
 - Bước 13 [ui]: trả lời nhanh chỉ bằng chip có sẵn; đã cấp quyền thông báo thì tự đăng ký lại subscription khi mở hàng chờ.
 - Bước 14 [ui]: thư ký chỉ thấy nút trên thẻ BOSS (`card.isBoss`); chọn hẹn giờ trước rồi bấm trạng thái; không gửi `note` để server giữ ghi chú của sếp.
+- Bước 16: dòng đã xử lý giữ `outcome` + `resolvedAt` tối đa 2 giờ rồi scheduler xoá (khi đọc cũng bỏ qua), nên vẫn không có lịch sử; hàng chờ, `position` và danh sách của sếp chỉ tính dòng chưa có `outcome`.
+- Bước 16: "Đã hiểu" dùng chung `DELETE /api/meeting/[targetId]` và chỉ báo SSE cho chính người xin (hàng chờ không đổi). Xin lại sau khi có kết quả = yêu cầu mới, xếp cuối hàng, sếp được báo lại ngay (không vướng giới hạn 5 phút, vì sếp đã xử lý yêu cầu trước).

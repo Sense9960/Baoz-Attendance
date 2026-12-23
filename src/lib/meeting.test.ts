@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Row = { id: string; requesterId: string; targetId: string; reason: string | null; reply: string | null; createdAt: Date };
+type Row = { id: string; requesterId: string; targetId: string; reason: string | null; reply: string | null; outcome: string | null; resolvedAt: Date | null; createdAt: Date };
 type User = { name: string; title: string | null; showStatus: boolean; role: string };
 type Where = {
   id?: string;
   requesterId?: string;
   targetId?: string;
-  OR?: { createdAt?: Date | { lt: Date }; id?: { lt: string }; requesterId?: string; targetId?: string }[];
+  outcome?: null | { not: null };
+  resolvedAt?: { lte: Date };
+  OR?: { outcome?: null; resolvedAt?: { gt: Date }; createdAt?: Date | { lt: Date }; id?: { lt: string }; requesterId?: string; targetId?: string }[];
 };
 
 const store = vi.hoisted(() => ({
@@ -22,8 +24,13 @@ function matches(row: Row, where: Where): boolean {
   if (where.id !== undefined && row.id !== where.id) return false;
   if (where.requesterId !== undefined && row.requesterId !== where.requesterId) return false;
   if (where.targetId !== undefined && row.targetId !== where.targetId) return false;
+  if (where.outcome === null && row.outcome !== null) return false;
+  if (where.outcome && row.outcome === null) return false;
+  if (where.resolvedAt && (row.resolvedAt === null || row.resolvedAt > where.resolvedAt.lte)) return false;
   if (where.OR) {
     return where.OR.some((c) => {
+      if (c.outcome === null) return row.outcome === null;
+      if (c.resolvedAt) return row.resolvedAt !== null && row.resolvedAt > c.resolvedAt.gt;
       if (!c.createdAt) return c.requesterId === row.requesterId || c.targetId === row.targetId;
       if (c.createdAt instanceof Date) {
         return row.createdAt.getTime() === c.createdAt.getTime() && (!c.id || row.id < c.id.lt);
@@ -70,6 +77,8 @@ vi.mock("@/lib/db", () => ({
             id: `r${String(++store.seq).padStart(3, "0")}`,
             ...args.create,
             reply: null,
+            outcome: null,
+            resolvedAt: null,
             createdAt: new Date(Date.UTC(2026, 11, 22, 3, 0, store.clock)),
           };
           store.rows.push(row);
@@ -81,9 +90,9 @@ vi.mock("@/lib/db", () => ({
         sorted(store.rows.filter((r) => matches(r, where))).map(withRequester),
       ),
       findFirst: vi.fn(async ({ where }: { where: Where }) => store.rows.find((r) => matches(r, where)) ?? null),
-      updateMany: vi.fn(async ({ where, data }: { where: Where; data: { reply: string } }) => {
+      updateMany: vi.fn(async ({ where, data }: { where: Where; data: Partial<Row> }) => {
         const held = store.rows.filter((r) => matches(r, where));
-        for (const row of held) row.reply = data.reply;
+        for (const row of held) Object.assign(row, data);
         return { count: held.length };
       }),
       deleteMany: vi.fn(async ({ where }: { where: Where }) => {
@@ -103,6 +112,7 @@ import {
   getMeetingQueue,
   inviteMeeting,
   listMyMeetings,
+  purgeResolvedMeetings,
   replyMeeting,
   requestMeeting,
 } from "./meeting";
@@ -154,6 +164,7 @@ describe("requestMeeting", () => {
       position: 1,
       reason: "Ký hợp đồng",
       reply: null,
+      outcome: null,
       createdAt: "2026-12-22T03:00:01.000Z",
     });
     expect(published).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv1"] });
@@ -264,7 +275,10 @@ describe("inviteMeeting", () => {
     });
     expect(JSON.stringify(sendPushToUsers.mock.calls)).not.toContain("Bí mật");
     expect(queue.items.map((i) => i.requesterId)).toEqual(["nv2"]);
-    expect(store.rows.some((r) => r.requesterId === "nv1")).toBe(false);
+    expect((await listMyMeetings("nv1")).requests).toEqual([
+      expect.objectContaining({ targetId: "boss", outcome: "invited", position: 0 }),
+    ]);
+    expect((await listMyMeetings("nv2")).requests[0]!.position).toBe(1); // moved up
     expect(published).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv2", "nv1"] });
     expect(first.position).toBe(1);
   });
@@ -385,5 +399,80 @@ describe("clearMeetingsOf", () => {
     expect(published).toHaveBeenCalledWith({ targetId: "boss2", userIds: ["boss2", "nv1"] });
     await clearMeetingsOf("boss", { asRequester: false, asTarget: true });
     expect(store.rows).toHaveLength(0);
+  });
+});
+
+describe("outcome shown to the requester", () => {
+  const resolvedBy = async (act: typeof inviteMeeting, requester = "nv1") => {
+    const { items } = await getMeetingQueue("boss");
+    await act("boss", items.find((i) => i.requesterId === requester)!.id);
+  };
+  const outcomes = async (now?: Date) => (await listMyMeetings("nv1", now)).requests.map((r) => r.outcome);
+
+  it("tells dismissed from invited, without a push for dismissed", async () => {
+    await ask("nv1");
+    sendPushToUsers.mockClear();
+    await resolvedBy(dismissMeeting);
+    expect(await outcomes()).toEqual(["dismissed"]);
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+  });
+
+  it("two invites at once push only once", async () => {
+    await ask("nv1");
+    sendPushToUsers.mockClear();
+    const results = await Promise.allSettled([inviteMeeting("boss", "r001"), inviteMeeting("boss", "r001")]);
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it("a resolved request cannot be answered, invited or dismissed again", async () => {
+    await ask("nv1");
+    await resolvedBy(dismissMeeting);
+    await expect(replyMeeting("boss", "r001", "Chiều nay")).rejects.toMatchObject({ status: 404 });
+    await expect(inviteMeeting("boss", "r001")).rejects.toMatchObject({ status: 404 });
+    await expect(dismissMeeting("boss", "r001")).rejects.toMatchObject({ status: 404 });
+    expect(await outcomes()).toEqual(["dismissed"]);
+  });
+
+  it("acknowledging removes it and only tells the requester", async () => {
+    await ask("nv1");
+    await ask("nv2");
+    await resolvedBy(inviteMeeting);
+    published.mockClear();
+    expect(await cancelMeeting("nv1", "boss")).toEqual({ targetId: "boss", requested: false });
+    expect(await outcomes()).toEqual([]);
+    expect(published.mock.calls).toEqual([[{ targetId: "boss", userIds: ["nv1"] }]]);
+  });
+
+  it("asking again starts a new request at the end and notifies the target again", async () => {
+    await ask("nv1", "boss", "A");
+    await ask("nv2");
+    await replyMeeting("boss", "r001", "10 phút nữa");
+    await resolvedBy(dismissMeeting);
+    sendPushToUsers.mockClear();
+    expect(await ask("nv1", "boss", "B")).toEqual({
+      targetId: "boss",
+      position: 2,
+      reason: "B",
+      reply: null,
+      outcome: null,
+      createdAt: "2026-12-22T03:00:03.000Z",
+    });
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+    expect((await getMeetingQueue("boss")).items.map((i) => i.requesterId)).toEqual(["nv2", "nv1"]);
+  });
+
+  it("disappears after 2 hours, first when reading, then for good", async () => {
+    await ask("nv1");
+    await ask("nv2");
+    await resolvedBy(inviteMeeting);
+    const at = store.rows[0]!.resolvedAt!.getTime();
+    const before = new Date(at + 2 * 60 * 60_000 - 1);
+    const after = new Date(at + 2 * 60 * 60_000);
+    expect(await outcomes(before)).toEqual(["invited"]);
+    expect(await purgeResolvedMeetings(before)).toBe(0);
+    expect(await outcomes(after)).toEqual([]);
+    expect(await purgeResolvedMeetings(after)).toBe(1);
+    expect(store.rows.map((r) => r.requesterId)).toEqual(["nv2"]); // waiting ones never expire
   });
 });

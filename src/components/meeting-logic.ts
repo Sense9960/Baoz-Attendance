@@ -56,7 +56,7 @@ export function upsertRequest(
   if (requests.some((r) => r.targetId === targetId)) {
     return requests.map((r) => (r.targetId === targetId ? { ...r, reason } : r));
   }
-  return [...requests, { targetId, position: 0, reason, reply: null, createdAt: nowIso }];
+  return [...requests, { targetId, position: 0, reason, reply: null, outcome: null, createdAt: nowIso }];
 }
 
 export function removeRequest(requests: readonly MyMeetingRequest[], targetId: string): MyMeetingRequest[] {

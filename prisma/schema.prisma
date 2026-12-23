@@ -76,17 +76,24 @@ model PushSubscription {
   createdAt DateTime @default(now())
 }
 
-// "Xin gặp" — one pending request per (requester, target); deleted on invite, dismiss
-// or cancel. No history is kept.
+enum MeetingOutcome {
+  INVITED
+  DISMISSED
+}
+
+// "Xin gặp" — one request per (requester, target); deleted on cancel. After an invite or
+// dismiss it leaves the queue and stays up to 2 hours for the requester to see. No history.
 model MeetingRequest {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   requesterId String
   targetId    String
-  reason      String?  @db.VarChar(120)
-  reply       String?  @db.VarChar(80) // quick reply from the target ("10 phút nữa")
-  createdAt   DateTime @default(now())
-  requester   User     @relation("meetingRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  target      User     @relation("meetingTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  reason      String?         @db.VarChar(120)
+  reply       String?         @db.VarChar(80) // quick reply from the target ("10 phút nữa")
+  outcome     MeetingOutcome? // null = still waiting in the queue
+  resolvedAt  DateTime? // when `outcome` was set
+  createdAt   DateTime        @default(now())
+  requester   User            @relation("meetingRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target      User            @relation("meetingTarget", fields: [targetId], references: [id], onDelete: Cascade)
 
   @@unique([requesterId, targetId])
   @@index([targetId, createdAt])

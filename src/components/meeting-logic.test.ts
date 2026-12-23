@@ -20,6 +20,7 @@ const req = (targetId: string, position: number, reason: string | null = null): 
   position,
   reason,
   reply: null,
+  outcome: null,
   createdAt: "2026-12-21T02:00:00.000Z",
 });
 

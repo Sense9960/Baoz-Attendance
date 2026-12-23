@@ -21,7 +21,9 @@ const store = vi.hoisted(() => ({
 
 const upsert = vi.hoisted(() => vi.fn());
 const findMany = vi.hoisted(() => vi.fn());
+const purgeResolvedMeetings = vi.hoisted(() => vi.fn(async () => 0));
 
+vi.mock("@/lib/meeting", () => ({ purgeResolvedMeetings }));
 vi.mock("@/lib/db", () => ({
   db: {
     $queryRaw: vi.fn(async () => []), // takeWatcherIds: nobody watches in these tests
@@ -276,6 +278,18 @@ describe("runSchedulerTick — auto-off", () => {
     store.findManyImpl = null;
     expect((await runSchedulerTick(AT_1900)).autoOffRan).toBe(true);
     expect(store.rows.get("boss")!.status).toBe("OFF");
+  });
+});
+
+describe("runSchedulerTick (meeting cleanup)", () => {
+  it("purges old outcomes every tick, and a failure does not break the tick", async () => {
+    const now = new Date("2026-12-22T03:00:00.000Z");
+    await runSchedulerTick(now);
+    expect(purgeResolvedMeetings).toHaveBeenCalledWith(now);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    purgeResolvedMeetings.mockRejectedValueOnce(new Error("db down"));
+    await expect(runSchedulerTick(now)).resolves.toMatchObject({ expired: 0 });
+    expect(error).toHaveBeenCalledWith("Scheduler meeting cleanup failed", "db down");
   });
 });
 

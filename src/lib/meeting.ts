@@ -1,6 +1,7 @@
-// "Xin gặp" queue. The MeetingRequest table is the only store: one pending row per
-// (requester, target), deleted on invite / dismiss / cancel, no history.
-// Queue order = createdAt, tie-break by id. Only the target manages its own queue.
+// "Xin gặp" queue. The MeetingRequest table is the only store: one row per (requester,
+// target). Queue = rows without an outcome, by createdAt, tie-break by id; only the target
+// manages its own. An invited / dismissed row is kept for the requester to see until they
+// acknowledge it, ask again, or MEETING_OUTCOME_TTL_MS passes. No history.
 // Privacy: never log reasons, names or who requested whom.
 import { STATUS_EDITOR_ROLES } from "@/lib/auth/roles";
 import { createThrottle } from "@/lib/auth/throttle";
@@ -8,25 +9,44 @@ import { publishMeetingChange } from "@/lib/bus";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { getPresenceCard } from "@/lib/presence";
-import type {
-  MeetingCancelResult,
-  MeetingQueue,
-  meetingRequestSchema,
-  MyMeetingRequest,
-  MyMeetingRequests,
+import {
+  MEETING_OUTCOME_TTL_MS,
+  type MeetingCancelResult,
+  type MeetingQueue,
+  type meetingRequestSchema,
+  type MyMeetingRequest,
+  type MyMeetingRequests,
 } from "@/lib/presence-contract";
 import { PUSH_TEXT, sendPushToUsers } from "@/lib/push";
+import type { MeetingOutcome } from "@prisma/client";
 import type { z } from "zod";
 
 export type MeetingRequestData = z.output<typeof meetingRequestSchema>;
 
 type QueueRow = { id: string; createdAt: Date };
 
+const myRequestSelect = {
+  id: true,
+  targetId: true,
+  reason: true,
+  reply: true,
+  outcome: true,
+  createdAt: true,
+} as const;
+
+const OUTCOME_VALUE = { INVITED: "invited", DISMISSED: "dismissed" } as const;
+
+// Rows resolved at or before this instant are no longer shown and get deleted.
+function outcomeCutoff(now: Date): Date {
+  return new Date(now.getTime() - MEETING_OUTCOME_TTL_MS);
+}
+
 // 1-based place of `row` in the queue of `targetId` (1 = next).
 async function positionOf(targetId: string, row: QueueRow): Promise<number> {
   const earlier = await db.meetingRequest.count({
     where: {
       targetId,
+      outcome: null,
       OR: [{ createdAt: { lt: row.createdAt } }, { createdAt: row.createdAt, id: { lt: row.id } }],
     },
   });
@@ -34,7 +54,7 @@ async function positionOf(targetId: string, row: QueueRow): Promise<number> {
 }
 
 function toMyRequest(
-  row: QueueRow & { targetId: string; reason: string | null; reply: string | null },
+  row: QueueRow & { targetId: string; reason: string | null; reply: string | null; outcome: MeetingOutcome | null },
   position: number,
 ): MyMeetingRequest {
   return {
@@ -42,6 +62,7 @@ function toMyRequest(
     position,
     reason: row.reason,
     reply: row.reply,
+    outcome: row.outcome && OUTCOME_VALUE[row.outcome],
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -52,7 +73,7 @@ async function announce(targetId: string, extraUserIds: readonly string[], queue
   try {
     const requesterIds =
       queueRequesterIds ??
-      (await db.meetingRequest.findMany({ where: { targetId }, select: { requesterId: true } })).map(
+      (await db.meetingRequest.findMany({ where: { targetId, outcome: null }, select: { requesterId: true } })).map(
         (r) => r.requesterId,
       );
     const userIds = [...new Set([targetId, ...requesterIds, ...extraUserIds])];
@@ -64,13 +85,14 @@ async function announce(targetId: string, extraUserIds: readonly string[], queue
 
 // Cancelling and asking again must not ring the target's phone over and over.
 const requestPushThrottle = createThrottle({ limit: 1, windowMs: 5 * 60_000 });
+const pushKey = (requesterId: string, targetId: string) => `${requesterId}\n${targetId}`;
 
 // "<Tên> xin gặp" to the target, except while they are on "Không làm phiền". Never throws.
 async function notifyTarget(requesterId: string, targetId: string): Promise<void> {
   try {
     const { status } = await getPresenceCard(targetId, targetId); // as the owner: unmasked
     if (status === "DND") return;
-    if (!requestPushThrottle.take(`${requesterId}\n${targetId}`)) return;
+    if (!requestPushThrottle.take(pushKey(requesterId, targetId))) return;
     const requester = await db.user.findUnique({ where: { id: requesterId }, select: { name: true } });
     await sendPushToUsers([targetId], {
       title: PUSH_TEXT.meetingRequestTitle(requester?.name ?? ""),
@@ -84,7 +106,8 @@ async function notifyTarget(requesterId: string, targetId: string): Promise<void
 
 // 400 requesting yourself, 404 unknown target / not on the board / not a status editor
 // (its queue could never be managed). Upsert: asking again only replaces the reason and
-// keeps createdAt, so the place in the queue is kept. Only a new request notifies the target.
+// keeps createdAt, so the place in the queue is kept. Asking again after an outcome starts a new
+// request at the end of the queue. Only a new request notifies the target.
 export async function requestMeeting(
   requesterId: string,
   targetId: string,
@@ -98,12 +121,13 @@ export async function requestMeeting(
   }
 
   const reason = input.reason ?? null;
+  await db.meetingRequest.deleteMany({ where: { requesterId, targetId, outcome: { not: null } } });
   const existing = await db.meetingRequest.findFirst({ where: { requesterId, targetId }, select: { id: true } });
   const row = await db.meetingRequest.upsert({
     where: { requesterId_targetId: { requesterId, targetId } },
     create: { requesterId, targetId, reason },
     update: { reason },
-    select: { id: true, targetId: true, reason: true, reply: true, createdAt: true },
+    select: myRequestSelect,
   });
   const position = await positionOf(targetId, row);
   await announce(targetId, [requesterId]);
@@ -111,10 +135,17 @@ export async function requestMeeting(
   return toMyRequest(row, position);
 }
 
-// Idempotent: cancelling a request that does not exist is fine (no event then).
+// Cancels a waiting request, or removes an acknowledged outcome ("Đã hiểu"): the queue did
+// not change then, so only the requester's own screens hear about it. Idempotent: no row,
+// no event.
 export async function cancelMeeting(requesterId: string, targetId: string): Promise<MeetingCancelResult> {
-  const { count } = await db.meetingRequest.deleteMany({ where: { requesterId, targetId } });
-  if (count > 0) await announce(targetId, [requesterId]);
+  const cancelled = await db.meetingRequest.deleteMany({ where: { requesterId, targetId, outcome: null } });
+  if (cancelled.count > 0) {
+    await announce(targetId, [requesterId]);
+  } else {
+    const seen = await db.meetingRequest.deleteMany({ where: { requesterId, targetId, outcome: { not: null } } });
+    if (seen.count > 0) publishMeetingChange({ targetId, userIds: [requesterId] });
+  }
   return { targetId, requested: false };
 }
 
@@ -140,21 +171,22 @@ export async function clearMeetingsOf(
   }
 }
 
-// The caller's own pending requests (oldest first) with their place in each queue.
-export async function listMyMeetings(requesterId: string): Promise<MyMeetingRequests> {
+// The caller's own requests (oldest first): waiting ones with their place in each queue,
+// resolved ones (position 0) until their outcome is too old to show.
+export async function listMyMeetings(requesterId: string, now: Date = new Date()): Promise<MyMeetingRequests> {
   const rows = await db.meetingRequest.findMany({
-    where: { requesterId },
+    where: { requesterId, OR: [{ outcome: null }, { resolvedAt: { gt: outcomeCutoff(now) } }] },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, targetId: true, reason: true, reply: true, createdAt: true },
+    select: myRequestSelect,
   });
-  const positions = await Promise.all(rows.map((row) => positionOf(row.targetId, row)));
+  const positions = await Promise.all(rows.map((row) => (row.outcome ? 0 : positionOf(row.targetId, row))));
   return { requests: rows.map((row, i) => toMyRequest(row, positions[i]!)) };
 }
 
 // The queue of `targetId`, oldest request first, with requester name/title.
 export async function getMeetingQueue(targetId: string): Promise<MeetingQueue> {
   const rows = await db.meetingRequest.findMany({
-    where: { targetId },
+    where: { targetId, outcome: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -178,14 +210,20 @@ export async function getMeetingQueue(targetId: string): Promise<MeetingQueue> {
   };
 }
 
-// Deletes request `requestId` from the queue of `targetId`. 404 when it is not there
-// (unknown, someone else's queue, or already removed by a concurrent call), so only
-// one caller ever wins the delete. Returns the requester.
-async function takeFromQueue(targetId: string, requestId: string): Promise<string> {
-  const row = await db.meetingRequest.findFirst({ where: { id: requestId, targetId }, select: { requesterId: true } });
+// Takes request `requestId` off the queue of `targetId` by setting its outcome. 404 when it
+// is not waiting there (unknown, someone else's queue, or already resolved by a concurrent
+// call), so only one caller ever wins. Returns the requester.
+async function resolveRequest(targetId: string, requestId: string, outcome: MeetingOutcome): Promise<string> {
+  const waiting = { id: requestId, targetId, outcome: null };
+  const row = await db.meetingRequest.findFirst({ where: waiting, select: { requesterId: true } });
   if (!row) throw new HttpError(404, "Không tìm thấy yêu cầu này");
-  const { count } = await db.meetingRequest.deleteMany({ where: { id: requestId, targetId } });
+  const { count } = await db.meetingRequest.updateMany({
+    where: waiting,
+    data: { outcome, resolvedAt: new Date() },
+  });
   if (count === 0) throw new HttpError(404, "Không tìm thấy yêu cầu này");
+  // The target has dealt with this one, so asking again may ring their phone again.
+  requestPushThrottle.clear(pushKey(row.requesterId, targetId));
   return row.requesterId;
 }
 
@@ -199,10 +237,10 @@ async function queueAfterRemoval(targetId: string, removedRequesterId: string): 
   return queue;
 }
 
-// "Mời vào": removes the request and sends a Web Push to the requester (never the reason).
+// "Mời vào": takes the request off the queue and sends a Web Push to the requester (never the reason).
 // Push failures are logged only; the invite itself still succeeds.
 export async function inviteMeeting(targetId: string, requestId: string): Promise<MeetingQueue> {
-  const requesterId = await takeFromQueue(targetId, requestId);
+  const requesterId = await resolveRequest(targetId, requestId, "INVITED");
   try {
     const target = await db.user.findUnique({ where: { id: targetId }, select: { name: true } });
     const name = target?.name ?? "";
@@ -217,16 +255,19 @@ export async function inviteMeeting(targetId: string, requestId: string): Promis
   return queueAfterRemoval(targetId, requesterId);
 }
 
-// "Bỏ qua": removes the request, no push.
+// "Bỏ qua": takes the request off the queue, no push; the requester sees it in the app.
 export async function dismissMeeting(targetId: string, requestId: string): Promise<MeetingQueue> {
-  const requesterId = await takeFromQueue(targetId, requestId);
+  const requesterId = await resolveRequest(targetId, requestId, "DISMISSED");
   return queueAfterRemoval(targetId, requesterId);
 }
 
 // Quick reply ("10 phút nữa"): stored on the request, which keeps its place in the queue,
 // and pushed to the requester. A new reply replaces the old one. 404 like the invite.
 export async function replyMeeting(targetId: string, requestId: string, reply: string): Promise<MeetingQueue> {
-  const { count } = await db.meetingRequest.updateMany({ where: { id: requestId, targetId }, data: { reply } });
+  const { count } = await db.meetingRequest.updateMany({
+    where: { id: requestId, targetId, outcome: null },
+    data: { reply },
+  });
   if (count === 0) throw new HttpError(404, "Không tìm thấy yêu cầu này");
 
   const queue = await getMeetingQueue(targetId);
@@ -249,4 +290,10 @@ export async function replyMeeting(targetId: string, requestId: string, reply: s
     }
   }
   return queue;
+}
+
+// Scheduler: deletes outcomes too old to show (no history is kept). Returns how many.
+export async function purgeResolvedMeetings(now: Date = new Date()): Promise<number> {
+  const { count } = await db.meetingRequest.deleteMany({ where: { resolvedAt: { lte: outcomeCutoff(now) } } });
+  return count;
 }
