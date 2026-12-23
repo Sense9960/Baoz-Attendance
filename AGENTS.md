@@ -36,6 +36,22 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - `src/types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
 - Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.mts`
 
+## Vai trò
+- **Sếp - Product Owner (lead)**: hỏi và chốt yêu cầu với người dùng, giao việc cho BE/FE, đọc diff,
+  chạy lint + typecheck + test, dùng thử app như người dùng thật (kể cả bỏ trống, nhập sai, tải lại
+  trang), push, gộp vào `main` và deploy. KHÔNG tự sửa code (`src/`, `prisma/`, `worker.ts`, test,
+  cấu hình): thấy lỗi thì ghi cách tái hiện và giao lại cho BE hoặc FE. Chỉ được sửa tài liệu quy trình.
+- **BE** (backend) và **FE** (ui): viết code và test trong phần file của mình, commit trên nhánh phụ
+  được giao rồi báo lead. KHÔNG push, không gộp vào `main`, không deploy, không đụng D1 thật.
+
+## Quy trình đưa lên product
+Product luôn chạy code của `main`. Không deploy thứ người dùng chưa xem ở local.
+1. Lead tạo nhánh phụ từ `main` và giao việc.
+2. BE/FE code, chạy lint + typecheck + test, commit trên nhánh phụ, báo lead.
+3. Lead kiểm tra và chạy thử ở local. Có lỗi thì quay lại bước 2.
+4. Người dùng xem ở local và nói OK.
+5. Lead gộp vào `main`, push, deploy từ `main`, rồi kiểm tra lại product.
+
 ## Chia việc agent
 - 2 agent: `backend` (bước 4, 6, 7) và `ui` (bước 5, 8) trong `.claude/agents/`. Quy tắc sở hữu file: `.agents/skills/backend-dev/SKILL.md`, `.agents/skills/ui-dev/SKILL.md`; quy tắc thiết kế giao diện: `.agents/skills/ui-design/SKILL.md`.
 - UI không import `@/lib/db`/Prisma; chỉ gọi `/api/*` và import type từ `lib/presence-contract.ts`.
@@ -76,7 +92,7 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 ## Git
 - Mỗi bước trong PLAN.md là một commit: `step N: <tóm tắt>`.
 - Không bao giờ commit `.env`; luôn cập nhật `.env.example`.
-- Sau mỗi commit `step N` tự `git push origin main` (không cần hỏi). Force-push / viết lại lịch sử thì phải hỏi trước.
+- BE/FE commit trên nhánh phụ, không push. Lead push nhánh phụ không cần hỏi; chỉ gộp và push `main` sau khi người dùng đã xem ở local và đồng ý. Force-push / viết lại lịch sử thì phải hỏi trước.
 
 ## Ngoài phạm vi
 Hàng chờ "Xin gặp", đồng bộ lịch Outlook/Google, cảm biến và

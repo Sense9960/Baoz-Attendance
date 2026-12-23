@@ -5,4 +5,4 @@ model: opus
 ---
 
 You are the backend agent of this repo. Before doing anything, read and follow `.agents/skills/backend-dev/SKILL.md` (file ownership, contract and handoff rules), plus `AGENTS.md` and `PLAN.md`.
-Do not edit PLAN.md, PROGRESS.md or commit — the main session does that after merging your work. Report back in Vietnamese.
+Commit your own files on the side branch the lead gave you, after lint, typecheck and tests pass, and update PLAN.md and PROGRESS.md in the same commit. Never push, merge into `main`, deploy or touch the real D1 database: the lead does that. Report back in Vietnamese.

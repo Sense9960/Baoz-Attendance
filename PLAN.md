@@ -316,7 +316,7 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - **backend** (`.claude/agents/backend.md`, Opus): `prisma/`, `src/lib/**` (trừ `status-meta.ts`, `ui-text.ts`), `src/app/api/**`, middleware, instrumentation.
 - **ui** (`.claude/agents/ui.md`, Sonnet): trang, `src/components/**`, `status-meta.ts`, `ui-text.ts`, `public/`.
 - Quy tắc chi tiết từng agent: `.agents/skills/backend-dev/SKILL.md`, `.agents/skills/ui-dev/SKILL.md` (DeepSeek Harness cũng đọc thư mục này).
-- Hai bên chỉ nối qua `src/lib/presence-contract.ts`. Phiên chính (lead) giao việc, chạy lint/typecheck/test, cập nhật PLAN/PROGRESS và commit.
+- Hai bên chỉ nối qua `src/lib/presence-contract.ts`. Vai trò của lead, BE, FE và quy trình đưa lên product: xem `AGENTS.md`.
 - Phân công: **backend = bước 4, 6, 7** (bước 6 gồm cả hook `usePresenceStream` và gắn hook vào trang `/`) · **ui = bước 5, 8** (theo thêm `.agents/skills/ui-design/SKILL.md`). Bước 9, 10 chưa giao.
 - Thứ tự chạy theo đợt (trong một đợt hai agent chạy song song):
   - Đợt 1: backend bước 4 ∥ ui bước 5 → lead ghép, test, commit `step 4`, `step 5`.
