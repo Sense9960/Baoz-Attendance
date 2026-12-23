@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Status } from "@prisma/client";
+import type { Role, Status } from "@prisma/client";
 import { presenceUpdateSchema } from "@/lib/presence-contract";
 
 // In-memory stand-in for the few Prisma calls lib/presence.ts makes.
@@ -7,6 +7,7 @@ type FakeUser = {
   id: string;
   name: string;
   title: string | null;
+  role: Role;
   showStatus: boolean;
   defaultStatus: Status;
   createdAt: Date;
@@ -108,7 +109,14 @@ upsert.mockImplementation(
 );
 
 import { onPresenceChange } from "./bus";
-import { computeUntil, getMyPresence, getPresenceCard, getPresenceList, setPresence } from "./presence";
+import {
+  computeUntil,
+  getMyPresence,
+  getPresenceCard,
+  getPresenceList,
+  setPresence,
+  setPresenceFor,
+} from "./presence";
 
 const T0 = new Date("2026-12-22T03:00:00.000Z");
 const minutesAfter = (m: number) => new Date(T0.getTime() + m * 60_000);
@@ -117,6 +125,7 @@ const BOSS: FakeUser = {
   id: "boss",
   name: "Anh Minh",
   title: "Giám đốc",
+  role: "BOSS",
   showStatus: true,
   defaultStatus: "AVAILABLE",
   createdAt: new Date("2026-12-01T00:00:00.000Z"),
@@ -125,6 +134,7 @@ const STAFF: FakeUser = {
   id: "nv1",
   name: "Nhân viên 1",
   title: null,
+  role: "STAFF",
   showStatus: false,
   defaultStatus: "AVAILABLE",
   createdAt: new Date("2026-12-01T00:00:00.000Z"),
@@ -248,6 +258,7 @@ describe("getPresenceList", () => {
         hidden: false,
         updatedAt: T0.toISOString(),
         watching: false,
+        isBoss: true,
       },
     ]);
   });
@@ -474,5 +485,51 @@ describe("Báo khi rảnh push (step 9)", () => {
     const change = await setPresence("boss", parse({ status: "AVAILABLE" }), T0);
     expect(change.current.status).toBe("AVAILABLE");
     expect(sendPushToUsers).not.toHaveBeenCalled();
+  });
+});
+
+describe("setPresenceFor", () => {
+  it("lets ADMIN set anyone, with the same rules as their own status", async () => {
+    await setPresence("boss", parse({ status: "BUSY", note: "Họp" }), T0);
+    const change = await setPresenceFor("ADMIN", "boss", parse({ status: "DND", hidden: true }), T0);
+    expect(change.current).toMatchObject({ status: "DND", note: null, hidden: true });
+  });
+
+  it("lets SECRETARY set only a BOSS on the board", async () => {
+    const busy = parse({ status: "BUSY", minutes: 15 });
+    const change = await setPresenceFor("SECRETARY", "boss", busy, T0);
+    expect(change.current).toMatchObject({ status: "BUSY", until: minutesAfter(15) });
+    await expect(setPresenceFor("SECRETARY", "nv1", busy, T0)).rejects.toMatchObject({ status: 404 });
+    await expect(setPresenceFor("SECRETARY", "ghost", busy, T0)).rejects.toMatchObject({ status: 404 });
+    store.users[0]!.showStatus = false;
+    await expect(setPresenceFor("SECRETARY", "boss", busy, T0)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("never lets SECRETARY touch `hidden`, and rejects other roles", async () => {
+    const hide = parse({ status: "BUSY", hidden: false });
+    await expect(setPresenceFor("SECRETARY", "boss", hide, T0)).rejects.toMatchObject({ status: 403 });
+    await expect(setPresenceFor("STAFF", "boss", parse({ status: "BUSY" }), T0)).rejects.toMatchObject({ status: 403 });
+    await expect(setPresenceFor("BOSS", "boss", parse({ status: "BUSY" }), T0)).rejects.toMatchObject({ status: 403 });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("keeps the boss's note when SECRETARY omits it, unless it expired or is cleared", async () => {
+    await setPresence("boss", parse({ status: "BUSY", note: "Riêng tư", minutes: 30, hidden: true }), T0);
+    const kept = await setPresenceFor("SECRETARY", "boss", parse({ status: "DND" }), T0);
+    expect(kept.current).toMatchObject({ status: "DND", note: "Riêng tư", hidden: true });
+    const cleared = await setPresenceFor("SECRETARY", "boss", parse({ status: "DND", note: null }), T0);
+    expect(cleared.current.note).toBeNull();
+
+    await setPresence("boss", parse({ status: "BUSY", note: "Cũ", minutes: 15 }), T0);
+    const expired = await setPresenceFor("SECRETARY", "boss", parse({ status: "DND" }), minutesAfter(20));
+    expect(expired.current.note).toBeNull();
+  });
+});
+
+describe("isBoss", () => {
+  it("marks only role BOSS", async () => {
+    store.users[1] = { ...STAFF, showStatus: true, role: "ADMIN" };
+    const cards = await getPresenceList("x", T0);
+    expect(cards.map((c) => [c.userId, c.isBoss])).toEqual([["boss", true], ["nv1", false]]);
   });
 });

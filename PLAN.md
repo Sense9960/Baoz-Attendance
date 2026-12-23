@@ -126,7 +126,7 @@ Tất cả route yêu cầu đã đăng nhập (trừ route của Auth.js và `/
 | --- | --- | --- | --- |
 | GET | `/api/presence` | Mọi user | Danh sách thẻ của user có `showStatus`; nếu `hidden` thì bỏ `status`, `note`, `until` |
 | PUT | `/api/presence/me` | BOSS, ADMIN | Body `{ status, note?, minutes? \| until?, hidden? }`; ghi đè rồi phát sự kiện SSE |
-| PUT | `/api/presence/[userId]` | ADMIN | Giống trên, cho người khác |
+| PUT | `/api/presence/[userId]` | ADMIN, SECRETARY | Giống trên, cho người khác; SECRETARY chỉ đổi được BOSS trên bảng, không được gửi `hidden` |
 | GET | `/api/presence/stream` | Mọi user | SSE: gửi `snapshot` khi mở, sau đó `update` mỗi lần đổi; `ping` 25 giây/lần |
 | POST | `/api/watch/[targetId]` | Mọi user | Đăng ký "Báo khi rảnh" |
 | DELETE | `/api/watch/[targetId]` | Mọi user | Huỷ đăng ký |
@@ -134,6 +134,11 @@ Tất cả route yêu cầu đã đăng nhập (trừ route của Auth.js và `/
 | GET | `/api/push/public-key` | Mọi user | Trả VAPID public key |
 | POST | `/api/push/subscribe` | Mọi user | Lưu subscription của trình duyệt (upsert theo `endpoint`) |
 | DELETE | `/api/push/subscribe` | Mọi user | Xoá subscription |
+| GET, POST | `/api/admin/users` | ADMIN | Danh sách user; tạo user (trả mật khẩu tạm 1 lần) |
+| PATCH | `/api/admin/users/[id]` | ADMIN | Sửa tên, chức vụ, role, `showStatus`, khoá/mở (`active`) |
+| POST | `/api/admin/users/[id]/reset-password` | ADMIN | Cấp mật khẩu tạm mới (trả 1 lần) |
+| POST | `/api/account/password` | Mọi user | Tự đổi mật khẩu, đăng xuất mọi thiết bị |
+| POST | `/api/meeting/queue/[requestId]/reply` | BOSS, ADMIN | Trả lời nhanh, body `{ reply }` |
 | GET | `/api/health` | Không cần đăng nhập | Trả `ok`, dùng cho Docker healthcheck |
 
 Ví dụ phản hồi `GET /api/presence`:
@@ -263,6 +268,10 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **9. Báo khi rảnh:** route `/api/watch*` và `/api/push*`, `lib/push.ts`, nút trên thẻ, xin quyền thông báo, gửi push khi chuyển sang `AVAILABLE`. Viết test cho `push.ts`.
 - [ ] **10. Đóng gói:** `Dockerfile` (Next.js `output: 'standalone'`), `docker-compose.yml` đầy đủ app + postgres cho server công ty, `README.md` hướng dẫn chạy.
 - [x] **11. Xin gặp** (thêm theo yêu cầu 2026-12-21) `[backend]` + `[ui]`: bảng `MeetingRequest` (mỗi người 1 yêu cầu đang chờ / sếp, không lưu lịch sử), route `/api/meeting*`, SSE `meeting`; nhân viên bấm "Xin gặp" (kèm lý do tuỳ chọn), thấy mình đang thứ mấy, huỷ được; sếp thấy hàng chờ có tên, ai xin trước lên trước, bấm "Mời vào" (gửi push cho người đó) hoặc "Bỏ qua".
+- [ ] **12. Quản lý user & bảo mật đăng nhập** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: lệnh tạo admin đầu tiên, `/admin` thêm/sửa/khoá user + cấp lại mật khẩu, tự đổi mật khẩu ở `/account`, khoá/đổi quyền có hiệu lực ngay, giới hạn đăng nhập sai.
+- [ ] **13. Xin gặp: trả lời nhanh + báo sếp** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: sếp trả lời "10 phút nữa"… (người xin nhận push, vẫn giữ chỗ); có người xin gặp thì sếp nhận push.
+- [ ] **14. Thư ký** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` đang làm: role `SECRETARY` đổi trạng thái thay sếp.
+- [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
 
 ## Tiêu chí nghiệm thu
 
@@ -385,3 +394,12 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 11: SSE `meeting` chỉ gửi cho sếp và những người đang/vừa có yêu cầu trong hàng, không kèm tên hay lý do; client nhận thì gọi `notifyMeetingChanged()` để tải lại (snapshot sau reconnect cũng gọi).
 - Bước 11: body POST rỗng được coi là `{}` (`readOptionalJsonBody()` trong `lib/http.ts`); chữ push Xin gặp ở `PUSH_TEXT` (server).
 - Phím tắt (theo yêu cầu 2026-12-21): bảng trạng thái của sếp nhận phím 1–5 theo thứ tự nút; bỏ qua khi đang gõ trong ô nhập, khi giữ Ctrl/Alt/Cmd hoặc phím lặp; số phím chỉ hiện trên máy có chuột.
+- Bước 12: user chỉ bị khoá (`active=false`), không xoá. Khoá = đăng xuất mọi thiết bị, rời bảng, xoá Watch/Xin gặp/push của người đó; mở khoá thì phải tick lại "hiện trên bảng".
+- Bước 12: JWT chỉ dùng để biết ai đăng nhập; `getSessionUser()` đọc DB mỗi request (thêm 1 truy vấn theo khoá chính), so `sessionVersion`, lấy role từ DB. Middleware (Edge, không có DB) chỉ kiểm tra có token, nên `/login` luôn mở để tránh chuyển hướng vòng lặp.
+- Bước 12: mật khẩu do admin cấp phải đổi ở lần đăng nhập đầu; trước đó mọi API qua `requireRole()` trả 403, trừ `/api/account/password`. Mật khẩu mới tối thiểu 8 ký tự.
+- Bước 12: giới hạn đăng nhập trong 15 phút: 5 lần/email+IP, 30 lần/email, 50 lần/IP (văn phòng chung IP); đăng nhập đúng không bị tính. Đếm trong bộ nhớ (1 server), restart thì đếm lại. Reverse proxy phải ghi `X-Forwarded-For`; chỉ tin mục cuối cùng.
+- Bước 12: chỉ BOSS/ADMIN được hiện trên bảng; admin không tự khoá hoặc tự hạ quyền mình.
+- Bước 13: chỉ yêu cầu MỚI mới báo sếp, tối đa 1 lần/5 phút cho mỗi người xin; sếp đang "Không làm phiền" thì không báo (kể cả khi đang ẩn). Push chỉ có tên, không có lý do.
+- Bước 13: câu trả lời lưu ở `MeetingRequest.reply` (tối đa 80 ký tự, câu mới đè câu cũ), mất cùng yêu cầu nên không có lịch sử.
+- Bước 14: thư ký chỉ đổi được người role BOSS đang trên bảng, không bật/tắt Ẩn; không gửi `note` thì giữ ghi chú của sếp (vì khi ẩn thư ký không thấy ghi chú). Thẻ có thêm `isBoss`.
+- Bước 9 (sửa lỗi 2026-12-23): `web-push` 4 là ESM không có default export, `import webpush` cho `undefined` nên push luôn bị tắt dù có khoá; đổi sang named import.

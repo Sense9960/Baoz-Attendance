@@ -6,7 +6,7 @@ const store = vi.hoisted(() => ({ subs: [] as FakeSub[] }));
 const sendNotification = vi.hoisted(() => vi.fn());
 const setVapidDetails = vi.hoisted(() => vi.fn());
 
-vi.mock("web-push", () => ({ default: { sendNotification, setVapidDetails } }));
+vi.mock("web-push", () => ({ sendNotification, setVapidDetails }));
 
 const upsert = vi.hoisted(() => vi.fn());
 const deleteMany = vi.hoisted(() => vi.fn());

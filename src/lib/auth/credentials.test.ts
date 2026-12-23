@@ -14,18 +14,25 @@ describe("verifyCredentials", () => {
       name: "Anh Minh",
       email: "boss@congty.vn",
       role: "BOSS",
+      active: true,
+      sessionVersion: 3,
       passwordHash: await hashPassword("right-pass"),
     });
   });
 
   it("returns the user with role on the right password", async () => {
     const user = await verifyCredentials({ email: " Boss@CongTy.vn ", password: "right-pass" });
-    expect(user).toEqual({ id: "u1", name: "Anh Minh", email: "boss@congty.vn", role: "BOSS" });
+    expect(user).toEqual({ id: "u1", name: "Anh Minh", email: "boss@congty.vn", role: "BOSS", sessionVersion: 3 });
     expect(findUnique).toHaveBeenCalledWith({ where: { email: "boss@congty.vn" } });
   });
 
   it("returns null on a wrong password", async () => {
     expect(await verifyCredentials({ email: "boss@congty.vn", password: "nope" })).toBeNull();
+  });
+
+  it("returns null for a locked account even with the right password", async () => {
+    findUnique.mockResolvedValue({ ...(await findUnique()), active: false });
+    expect(await verifyCredentials({ email: "boss@congty.vn", password: "right-pass" })).toBeNull();
   });
 
   it("returns null for an unknown email", async () => {

@@ -11,6 +11,7 @@ enum Role {
   BOSS
   STAFF
   ADMIN
+  SECRETARY // may set the status of a BOSS, nothing else beyond STAFF
 }
 
 enum Status {
@@ -22,21 +23,25 @@ enum Status {
 }
 
 model User {
-  id            String             @id @default(cuid())
-  name          String
-  title         String? // e.g. "Giám đốc"
-  email         String             @unique
-  passwordHash  String
-  role          Role               @default(STAFF)
-  showStatus    Boolean            @default(false) // show a card on the home board
-  defaultStatus Status             @default(AVAILABLE)
-  createdAt     DateTime           @default(now())
-  presence      PresenceStatus?
-  watching      Watch[]            @relation("watcher")
-  watchedBy     Watch[]            @relation("target")
-  pushSubs      PushSubscription[]
-  meetingsAsked MeetingRequest[]   @relation("meetingRequester")
-  meetingQueue  MeetingRequest[]   @relation("meetingTarget")
+  id                 String             @id @default(cuid())
+  name               String
+  title              String? // e.g. "Giám đốc"
+  email              String             @unique
+  passwordHash       String
+  role               Role               @default(STAFF)
+  showStatus         Boolean            @default(false) // show a card on the home board
+  defaultStatus      Status             @default(AVAILABLE)
+  active             Boolean            @default(true) // false = locked, cannot sign in
+  // +1 signs the user out on every device (lock, password change or reset).
+  sessionVersion     Int                @default(0)
+  mustChangePassword Boolean            @default(false) // password was issued by an admin
+  createdAt          DateTime           @default(now())
+  presence           PresenceStatus?
+  watching           Watch[]            @relation("watcher")
+  watchedBy          Watch[]            @relation("target")
+  pushSubs           PushSubscription[]
+  meetingsAsked      MeetingRequest[]   @relation("meetingRequester")
+  meetingQueue       MeetingRequest[]   @relation("meetingTarget")
 }
 
 // Current status only — no history table, every change overwrites this row.
@@ -78,6 +83,7 @@ model MeetingRequest {
   requesterId String
   targetId    String
   reason      String?  @db.VarChar(120)
+  reply       String?  @db.VarChar(80) // quick reply from the target ("10 phút nữa")
   createdAt   DateTime @default(now())
   requester   User     @relation("meetingRequester", fields: [requesterId], references: [id], onDelete: Cascade)
   target      User     @relation("meetingTarget", fields: [targetId], references: [id], onDelete: Cascade)

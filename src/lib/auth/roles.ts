@@ -7,7 +7,10 @@ export type SessionUser = {
   role: Role;
 };
 
-const ROLES = ["BOSS", "STAFF", "ADMIN"] as const satisfies readonly Role[];
+// What getSessionUser() / requireRole() return: always fresh from the DB.
+export type AuthedUser = SessionUser & { mustChangePassword: boolean };
+
+const ROLES = ["BOSS", "STAFF", "ADMIN", "SECRETARY"] as const satisfies readonly Role[];
 
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);

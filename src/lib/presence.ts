@@ -1,7 +1,7 @@
 // Presence business logic. `setPresence()` is the ONLY code that writes the
 // PresenceStatus table (one row per user, always overwritten, no history).
 // Privacy: never log notes or who watches whom from this module.
-import type { Prisma, Status } from "@prisma/client";
+import type { Prisma, Role, Status } from "@prisma/client";
 import { publishPresenceChange } from "@/lib/bus";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
@@ -36,6 +36,7 @@ const userCardSelect = {
   id: true,
   name: true,
   title: true,
+  role: true,
   defaultStatus: true,
   createdAt: true,
   presence: { select: presenceSelect },
@@ -219,6 +220,7 @@ function toCard(user: UserCardRow, state: PresenceState, viewerId: string, watch
     hidden: state.hidden,
     updatedAt: state.updatedAt.toISOString(),
     watching,
+    isBoss: user.role === "BOSS",
   };
 }
 
@@ -267,4 +269,27 @@ export async function getMyPresence(userId: string, now: Date = new Date()): Pro
   if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
   const card = toCard(user, await resolveState(user, now), userId, user.watchedBy.length > 0);
   return { ...card, watcherCount: user._count.watchedBy };
+}
+
+// Changes someone else's status. ADMIN: anyone, same rules as their own. SECRETARY: only a
+// BOSS on the board (404 otherwise, as if unknown), and never `hidden`, which is the boss's
+// own choice (403). A secretary who omits `note` keeps the current one: while the card is
+// hidden they cannot see it, so they must not delete it by accident.
+export async function setPresenceFor(
+  editorRole: Role,
+  targetId: string,
+  input: PresenceUpdate,
+  now: Date = new Date(),
+): Promise<PresenceChange> {
+  if (editorRole === "ADMIN") return setPresence(targetId, input, now);
+  if (editorRole !== "SECRETARY") throw new HttpError(403, "Không có quyền");
+  if (input.hidden !== undefined) throw new HttpError(403, "Chỉ sếp mới được ẩn hoặc hiện trạng thái");
+
+  const target = await db.user.findUnique({
+    where: { id: targetId },
+    select: { role: true, showStatus: true, presence: { select: { note: true, until: true } } },
+  });
+  if (target?.role !== "BOSS" || !target.showStatus) throw new HttpError(404, "Không tìm thấy người dùng");
+  const currentNote = target.presence && !isExpired(target.presence, now) ? target.presence.note : null;
+  return setPresence(targetId, { ...input, note: input.note === undefined ? currentNote : input.note }, now);
 }

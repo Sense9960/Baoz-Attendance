@@ -21,6 +21,7 @@ function card(userId: string, over: Partial<PresenceCard> = {}): PresenceCard {
     hidden: false,
     updatedAt: "2026-12-22T03:00:00.000Z",
     watching: false,
+    isBoss: true,
     ...over,
   };
 }

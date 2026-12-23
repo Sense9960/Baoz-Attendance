@@ -52,6 +52,7 @@ export type PresenceCard = {
   hidden: boolean;
   updatedAt: string;
   watching: boolean; // the viewer has an active "Báo khi rảnh" on this person
+  isBoss: boolean; // role BOSS: the only cards a SECRETARY may change (step 14)
 };
 
 // GET /api/presence/me (BOSS, ADMIN) and the response of PUT /api/presence/me.
@@ -128,6 +129,7 @@ export type MyMeetingRequest = {
   targetId: string;
   position: number;
   reason: string | null;
+  reply: string | null; // step 13: the target's latest quick reply ("10 phút nữa")
   createdAt: string;
 };
 export type MyMeetingRequests = { requests: MyMeetingRequest[] };
@@ -147,6 +149,29 @@ export type MeetingQueueItem = {
   requesterName: string;
   requesterTitle: string | null;
   reason: string | null;
+  reply: string | null; // step 13
   createdAt: string;
 };
 export type MeetingQueue = { items: MeetingQueueItem[] };
+
+// ---- Step 13: quick reply to a "Xin gặp" request ----
+// POST /api/meeting/queue/[requestId]/reply body meetingReplySchema → MeetingQueue.
+// The request keeps its place; the reply replaces the previous one, reaches the requester
+// over SSE (`meeting`) and as a Web Push. 404 like invite. The UI offers MEETING_REPLY_PRESETS.
+// A NEW request also pushes "<Tên> xin gặp" to the target (never the reason), except while
+// the target is on "Không làm phiền"; the target must have enabled push on their device.
+export const MEETING_REPLY_MAX_LENGTH = 80;
+export const MEETING_REPLY_PRESETS = ["10 phút nữa", "30 phút nữa", "Chiều nay", "Ngày mai"] as const;
+export const meetingReplySchema = z.object({
+  reply: z.string().trim().min(1).max(MEETING_REPLY_MAX_LENGTH),
+});
+export type MeetingReplyInput = z.input<typeof meetingReplySchema>;
+
+// ---- Step 14: SECRETARY role ----
+// PUT /api/presence/[userId] is open to ADMIN (anyone) and SECRETARY (only a BOSS on the
+// board, else 404). Body presenceUpdateSchema, returns the target's PresenceCard as the
+// caller sees it (masked while hidden). A SECRETARY may not send `hidden` (403): only the
+// boss decides that. Omitting the timer clears it, as with PUT /me, but a SECRETARY omitting
+// `note` keeps the boss's note (it may be masked, so they would delete it unseen); null clears.
+// Show the buttons only on cards with `isBoss`.
+// The boss's own open screens receive the change as a normal SSE `update` of their card.

@@ -6,7 +6,14 @@ const getPresenceList = vi.hoisted(() => vi.fn(async () => [] as PresenceCard[])
 const getPresenceCard = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/presence", () => ({ getPresenceList, getPresenceCard }));
 
-import { meetingListenerCount, presenceListenerCount, publishMeetingChange, publishPresenceChange } from "./bus";
+import {
+  meetingListenerCount,
+  presenceListenerCount,
+  publishBoardChange,
+  publishMeetingChange,
+  publishPresenceChange,
+  publishSessionRevoked,
+} from "./bus";
 import { createPresenceStream, formatPresenceEvent, formatSseEvent, PING_INTERVAL_MS } from "./presence-stream";
 
 afterEach(() => {
@@ -45,6 +52,7 @@ describe("formatSseEvent", () => {
         hidden: false,
         updatedAt: "2026-12-22T03:00:00.000Z",
         watching: false,
+        isBoss: true,
       },
     });
     expect(out.startsWith("event: update\ndata: {")).toBe(true);
@@ -74,6 +82,29 @@ describe("createPresenceStream", () => {
     publishPresenceChange({ userId: "boss", showStatus: true });
     const text = await readText(stream, "event: update");
     expect(text).toBe('event: update\ndata: {"type":"update","card":{"userId":"boss"}}\n\n');
+    ac.abort();
+  });
+
+  it("closes only the revoked user's stream and stops listening", async () => {
+    const before = presenceListenerCount();
+    const mine = createPresenceStream({ viewerId: "nv1" });
+    const ac = new AbortController();
+    const other = createPresenceStream({ viewerId: "nv2", signal: ac.signal });
+    await readText(mine, "event: snapshot");
+    await readText(other, "event: snapshot");
+    publishSessionRevoked({ userId: "nv1" });
+    expect(await readText(mine, "never")).toBe("");
+    expect(presenceListenerCount()).toBe(before + 1);
+    ac.abort();
+    expect(presenceListenerCount()).toBe(before);
+  });
+
+  it("resends the snapshot when the people on the board change", async () => {
+    const ac = new AbortController();
+    const stream = createPresenceStream({ viewerId: "nv1", signal: ac.signal });
+    await readText(stream, "event: snapshot");
+    publishBoardChange();
+    expect(await readText(stream, "event: snapshot")).toContain('"cards":[]');
     ac.abort();
   });
 

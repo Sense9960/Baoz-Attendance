@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "user:create-admin": "node scripts/create-admin.mjs",
     "agent:dsh": "npx -y @deepseek-ai/dsh@0.3.0-rc.4 web"
   },
   "prisma": {

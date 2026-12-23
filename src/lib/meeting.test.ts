@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Row = { id: string; requesterId: string; targetId: string; reason: string | null; createdAt: Date };
+type Row = { id: string; requesterId: string; targetId: string; reason: string | null; reply: string | null; createdAt: Date };
 type User = { name: string; title: string | null; showStatus: boolean; role: string };
 type Where = {
   id?: string;
   requesterId?: string;
   targetId?: string;
-  OR?: { createdAt: Date | { lt: Date }; id?: { lt: string } }[];
+  OR?: { createdAt?: Date | { lt: Date }; id?: { lt: string }; requesterId?: string; targetId?: string }[];
 };
 
 const store = vi.hoisted(() => ({
@@ -16,6 +16,7 @@ const store = vi.hoisted(() => ({
   clock: 0,
 }));
 const sendPushToUsers = vi.hoisted(() => vi.fn());
+const getPresenceCard = vi.hoisted(() => vi.fn());
 
 function matches(row: Row, where: Where): boolean {
   if (where.id !== undefined && row.id !== where.id) return false;
@@ -23,6 +24,7 @@ function matches(row: Row, where: Where): boolean {
   if (where.targetId !== undefined && row.targetId !== where.targetId) return false;
   if (where.OR) {
     return where.OR.some((c) => {
+      if (!c.createdAt) return c.requesterId === row.requesterId || c.targetId === row.targetId;
       if (c.createdAt instanceof Date) {
         return row.createdAt.getTime() === c.createdAt.getTime() && (!c.id || row.id < c.id.lt);
       }
@@ -45,6 +47,7 @@ vi.mock("@/lib/push", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push")>()),
   sendPushToUsers,
 }));
+vi.mock("@/lib/presence", () => ({ getPresenceCard }));
 vi.mock("@/lib/db", () => ({
   db: {
     user: {
@@ -66,6 +69,7 @@ vi.mock("@/lib/db", () => ({
           const row: Row = {
             id: `r${String(++store.seq).padStart(3, "0")}`,
             ...args.create,
+            reply: null,
             createdAt: new Date(Date.UTC(2026, 11, 22, 3, 0, store.clock)),
           };
           store.rows.push(row);
@@ -77,6 +81,11 @@ vi.mock("@/lib/db", () => ({
         sorted(store.rows.filter((r) => matches(r, where))).map(withRequester),
       ),
       findFirst: vi.fn(async ({ where }: { where: Where }) => store.rows.find((r) => matches(r, where)) ?? null),
+      updateMany: vi.fn(async ({ where, data }: { where: Where; data: { reply: string } }) => {
+        const held = store.rows.filter((r) => matches(r, where));
+        for (const row of held) row.reply = data.reply;
+        return { count: held.length };
+      }),
       deleteMany: vi.fn(async ({ where }: { where: Where }) => {
         const before = store.rows.length;
         store.rows = store.rows.filter((r) => !matches(r, where));
@@ -87,12 +96,26 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { type MeetingChangeListener, onMeetingChange } from "./bus";
-import { cancelMeeting, dismissMeeting, getMeetingQueue, inviteMeeting, listMyMeetings, requestMeeting } from "./meeting";
+import {
+  cancelMeeting,
+  clearMeetingsOf,
+  dismissMeeting,
+  getMeetingQueue,
+  inviteMeeting,
+  listMyMeetings,
+  replyMeeting,
+  requestMeeting,
+} from "./meeting";
 
 let unsub: () => void = () => {};
 let published: ReturnType<typeof vi.fn<MeetingChangeListener>>;
 
+// The "one push per 5 minutes" throttle lives in the module: give each test its own window.
+let testNow = Date.now();
+
 beforeEach(() => {
+  testNow += 60 * 60_000;
+  vi.spyOn(Date, "now").mockImplementation(() => testNow);
   store.users = new Map<string, User>([
     ["boss", { name: "Anh Minh", title: "Giám đốc", showStatus: true, role: "BOSS" }],
     ["boss2", { name: "Chị Lan", title: null, showStatus: true, role: "ADMIN" }],
@@ -107,6 +130,8 @@ beforeEach(() => {
   store.clock = 0;
   sendPushToUsers.mockReset();
   sendPushToUsers.mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
+  getPresenceCard.mockReset();
+  getPresenceCard.mockResolvedValue({ status: "AVAILABLE" });
   published = vi.fn<MeetingChangeListener>();
   unsub = onMeetingChange(published);
 });
@@ -128,6 +153,7 @@ describe("requestMeeting", () => {
       targetId: "boss",
       position: 1,
       reason: "Ký hợp đồng",
+      reply: null,
       createdAt: "2026-12-22T03:00:01.000Z",
     });
     expect(published).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv1"] });
@@ -195,6 +221,7 @@ describe("getMeetingQueue", () => {
         requesterName: "Nhân viên 1",
         requesterTitle: "Kế toán",
         reason: "Xin nghỉ phép",
+        reply: null,
         createdAt: "2026-12-22T03:00:01.000Z",
       },
       expect.objectContaining({ id: "r002", requesterId: "nv2", requesterTitle: null, reason: null }),
@@ -225,6 +252,7 @@ describe("inviteMeeting", () => {
     const first = await ask("nv1", "boss", "Bí mật");
     await ask("nv2");
     published.mockClear();
+    sendPushToUsers.mockClear();
     const { items } = await getMeetingQueue("boss");
     const queue = await inviteMeeting("boss", items[0]!.id);
 
@@ -243,6 +271,7 @@ describe("inviteMeeting", () => {
 
   it("returns 404 (and never pushes) for a request in someone else's queue or already gone", async () => {
     await ask("nv1", "boss2");
+    sendPushToUsers.mockClear();
     const { items } = await getMeetingQueue("boss2");
     await expect(inviteMeeting("boss", items[0]!.id)).rejects.toMatchObject({ status: 404 });
     await expect(inviteMeeting("boss", "nope")).rejects.toMatchObject({ status: 404 });
@@ -266,6 +295,7 @@ describe("dismissMeeting", () => {
   it("removes the request without a push and announces it", async () => {
     await ask("nv1");
     published.mockClear();
+    sendPushToUsers.mockClear();
     const { items } = await getMeetingQueue("boss");
     expect(await dismissMeeting("boss", items[0]!.id)).toEqual({ items: [] });
     expect(sendPushToUsers).not.toHaveBeenCalled();
@@ -278,5 +308,82 @@ describe("dismissMeeting", () => {
     await expect(dismissMeeting("boss", items[0]!.id)).rejects.toMatchObject({ status: 404 });
     expect(store.rows).toHaveLength(1);
     expect(published).toHaveBeenCalledTimes(1); // only the request itself
+  });
+});
+
+describe("push to the target on a new request", () => {
+  it("sends the requester's name once, never the reason, and not when the reason is edited", async () => {
+    await ask("nv1", "boss", "Bí mật");
+    await ask("nv1", "boss", "Bí mật hơn");
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+    expect(sendPushToUsers).toHaveBeenCalledWith(["boss"], {
+      title: "Nhân viên 1 xin gặp",
+      body: "Bấm để xem hàng chờ",
+      url: "/",
+    });
+  });
+
+  it("stays silent on Không làm phiền, even while the status is hidden", async () => {
+    getPresenceCard.mockResolvedValue({ status: "DND", hidden: true });
+    expect((await ask("nv1")).position).toBe(1);
+    expect(getPresenceCard).toHaveBeenCalledWith("boss", "boss"); // the unmasked view
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+  });
+
+  it("does not ring again when someone cancels and asks again within 5 minutes", async () => {
+    await ask("nv1");
+    await cancelMeeting("nv1", "boss");
+    await ask("nv1");
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+    await cancelMeeting("nv1", "boss");
+    testNow += 5 * 60_000;
+    await ask("nv1");
+    expect(sendPushToUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it("still queues the request when the push fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sendPushToUsers.mockRejectedValue(new Error("db down"));
+    expect((await ask("nv1")).position).toBe(1);
+  });
+});
+
+describe("replyMeeting", () => {
+  it("keeps the place, shows the reply to the requester and pushes it", async () => {
+    await ask("nv1", "boss", "Bí mật");
+    await ask("nv2");
+    published.mockClear();
+    sendPushToUsers.mockClear();
+    const queue = await replyMeeting("boss", "r001", "10 phút nữa");
+    expect(queue.items.map((i) => [i.requesterId, i.reply])).toEqual([
+      ["nv1", "10 phút nữa"],
+      ["nv2", null],
+    ]);
+    expect((await listMyMeetings("nv1")).requests[0]).toMatchObject({ position: 1, reply: "10 phút nữa" });
+    expect(sendPushToUsers.mock.calls).toEqual([
+      [["nv1"], { title: "Anh Minh đã trả lời yêu cầu gặp", body: "10 phút nữa", url: "/" }],
+    ]);
+    expect(published).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv1", "nv2"] });
+  });
+
+  it("returns 404 for a request in someone else's queue", async () => {
+    await ask("nv1", "boss2");
+    await expect(replyMeeting("boss", "r001", "Chiều nay")).rejects.toMatchObject({ status: 404 });
+    expect(store.rows[0]!.reply).toBeNull();
+  });
+});
+
+describe("clearMeetingsOf", () => {
+  it("removes the chosen sides and tells everyone affected", async () => {
+    await ask("nv1", "boss");
+    await ask("nv1", "boss2");
+    await ask("nv2", "boss");
+    published.mockClear();
+    await clearMeetingsOf("nv1", { asRequester: true, asTarget: false });
+    expect(store.rows.map((r) => r.requesterId)).toEqual(["nv2"]);
+    expect(published).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv2", "nv1"] });
+    expect(published).toHaveBeenCalledWith({ targetId: "boss2", userIds: ["boss2", "nv1"] });
+    await clearMeetingsOf("boss", { asRequester: false, asTarget: true });
+    expect(store.rows).toHaveLength(0);
   });
 });

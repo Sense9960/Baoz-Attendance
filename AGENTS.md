@@ -16,6 +16,7 @@ Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
 - `npm run dev` — chạy dev server ở cổng 3000
 - `npm run lint` · `npm run typecheck` (tsc --noEmit) · `npm test` (Vitest)
 - `npx prisma migrate dev --name <tên>` (hoặc `npm run db:migrate`) · `npx prisma db seed` (hoặc `npm run db:seed`; in mật khẩu mới của 4 user mẫu ra console)
+- `npm run user:create-admin -- --email <email> --name "<tên>"` — tạo ADMIN đầu tiên trên server mới (`--email <email> --reset`: cấp lại mật khẩu + quyền ADMIN); in mật khẩu tạm 1 lần
 - `npm run build` — build production (output: standalone)
 - `npm run agent:dsh` — mở DeepSeek Harness Web UI (http://127.0.0.1:3080) cho repo này; cần Node 24.22+ và DeepSeek API key nhập trong giao diện dsh
 
@@ -27,6 +28,8 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
   - `lib/auth/`: `index.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`) · `config.ts` (Edge-safe, dùng trong middleware) · `credentials.ts` · `password.ts` (bcryptjs) · `roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `redirect.ts`
   - `lib/presence-contract.ts`: hợp đồng chung backend ↔ UI (Zod `presenceUpdateSchema`, type `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`); chỉ đổi khi cả hai bên biết
   - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · `lib/scheduler.ts` (interval 30 giây: hết hạn `until` + `AUTO_OFF_TIME`) · `lib/push.ts` (`sendPushToUsers`, `saveSubscription`, `deleteSubscription`, `getVapidPublicKey`, `PUSH_TEXT`) · `lib/watch.ts` (`listWatches`, `addWatch`, `removeWatch`) · `lib/meeting.ts` (`requestMeeting`, `cancelMeeting`, `listMyMeetings`, `getMeetingQueue`, `inviteMeeting`, `dismissMeeting`); `bus.ts` có thêm `publishMeetingChange`/`onMeetingChange`, `http.ts` có thêm `readOptionalJsonBody()`
+  - `lib/users.ts` (tạo/sửa/khoá user, đặt lại và đổi mật khẩu) · `lib/account-contract.ts` (hợp đồng Zod/type cho `/api/admin/users*`, `/api/account/password`) · `lib/auth/login.ts` (đăng nhập có giới hạn số lần) · `lib/auth/throttle.ts` (`createThrottle`) · `presence.ts` có thêm `setPresenceFor` · `meeting.ts` có thêm `replyMeeting`, `clearMeetingsOf` · `bus.ts` có thêm sự kiện thu hồi phiên và đổi bảng
+- `scripts/`: script chạy tay bằng Node thuần (`create-admin.mjs`)
 - `src/components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`)
 - `src/instrumentation.ts`: khởi động scheduler khi server chạy (chỉ runtime nodejs)
 - `src/middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
@@ -43,6 +46,9 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
   (hàm này ghi DB, phát sự kiện SSE và kích hoạt push). Không được ghi bảng
   `PresenceStatus` ở bất kỳ chỗ nào khác. Watch chỉ bị lấy và xoá trong `takeWatcherIds()`, gọi từ `setPresence()`.
 - Chỉ `lib/meeting.ts` ghi bảng `MeetingRequest`; chỉ người được xin gặp quản lý hàng chờ của mình; không lưu lịch sử, không log lý do hay ai xin gặp ai.
+- Chỉ `lib/users.ts` (và seed, `scripts/create-admin.mjs`) ghi bảng `User`. Khoá, không xoá. Đổi mật khẩu hoặc khoá thì phải tăng `sessionVersion` và gọi `publishSessionRevoked()`.
+- Không lấy role từ JWT/`auth()`: luôn dùng `getSessionUser()` hoặc `requireRole()` (đọc DB). Trang phải chuyển sang `/account` khi `mustChangePassword`.
+- Role `SECRETARY` = STAFF + đổi trạng thái của BOSS qua `setPresenceFor()`; không được đổi `hidden`.
 - Trạng thái bị ẩn phải lọc ở phía server trong `getPresenceList()`; không bao giờ
   gửi `status`, `note`, `until` của người đang ẩn xuống client.
 - Route nào thay đổi dữ liệu thì phải gọi `requireRole()`; tài khoản STAFF không bao giờ được đổi trạng thái.
@@ -74,3 +80,4 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 ## Ngoài phạm vi
 Hàng chờ "Xin gặp", đồng bộ lịch Outlook/Google, cảm biến và
 Home Assistant, đăng nhập Microsoft 365. Không làm những phần này.
+Ngoại lệ người dùng đã duyệt: "Xin gặp" (bước 11, 13) và đồng bộ lịch (bước 15 trong PLAN.md).

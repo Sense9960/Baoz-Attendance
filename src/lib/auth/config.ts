@@ -1,5 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
-import { hasRole, isRole, STATUS_EDITOR_ROLES } from "@/lib/auth/roles";
+import { isRole } from "@/lib/auth/roles";
 
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
@@ -13,23 +13,18 @@ export const authConfig = {
   session: { strategy: "jwt", maxAge: THIRTY_DAYS },
   providers: [],
   callbacks: {
+    // Edge check: only "is there a signed token". Revoked sessions, locked users and roles
+    // are checked against the DB by getSessionUser() in pages and API routes. /login must
+    // stay open here, or a revoked token would bounce between / and /login forever.
     authorized({ auth, request: { nextUrl } }) {
-      const user = auth?.user;
-
-      if (isPath(nextUrl.pathname, "/login")) {
-        return user ? Response.redirect(new URL("/", nextUrl)) : true;
-      }
-      if (!user) return false; // redirects to /login?callbackUrl=...
-
-      if (isPath(nextUrl.pathname, "/me") && !hasRole(user, STATUS_EDITOR_ROLES)) {
-        return Response.redirect(new URL("/", nextUrl));
-      }
-      return true;
+      if (isPath(nextUrl.pathname, "/login")) return true;
+      return Boolean(auth?.user); // false redirects to /login?callbackUrl=...
     },
     jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.sv = user.sessionVersion;
       }
       return token;
     },
@@ -37,6 +32,8 @@ export const authConfig = {
       if (typeof token.id === "string" && isRole(token.role)) {
         session.user.id = token.id;
         session.user.role = token.role;
+        // Tokens issued before session versions existed count as version 0.
+        session.user.sessionVersion = typeof token.sv === "number" ? token.sv : 0;
       }
       return session;
     },

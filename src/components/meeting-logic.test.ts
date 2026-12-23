@@ -19,6 +19,7 @@ const req = (targetId: string, position: number, reason: string | null = null): 
   targetId,
   position,
   reason,
+  reply: null,
   createdAt: "2026-12-21T02:00:00.000Z",
 });
 
@@ -83,6 +84,7 @@ describe("request list helpers", () => {
       requesterName: id,
       requesterTitle: null,
       reason: null,
+      reply: null,
       createdAt: "x",
     });
     expect(removeQueueItem([item("1"), item("2")], "1").map((i) => i.id)).toEqual(["2"]);

@@ -13,6 +13,7 @@ export const LOGIN_TEXT = {
   submit: "Đăng nhập",
   submitting: "Đang đăng nhập…",
   invalid: "Sai email hoặc mật khẩu.",
+  throttled: "Thử sai quá nhiều lần. Đợi 15 phút rồi thử lại.",
 } as const;
 
 export const COMMON_TEXT = {

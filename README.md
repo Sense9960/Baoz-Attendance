@@ -19,6 +19,17 @@ npm run dev             # http://localhost:3000
 
 Mở http://localhost:3000 sẽ bị chuyển sang `/login`; đăng nhập bằng một tài khoản do `npm run db:seed` in ra.
 
+### Tạo tài khoản
+
+Trên server mới (không có seed), tạo quản trị viên đầu tiên:
+
+```bash
+npm run user:create-admin -- --email it@congty.vn --name "Quản trị"
+npm run user:create-admin -- --email it@congty.vn --reset   # quên mật khẩu
+```
+
+Lệnh in mật khẩu tạm một lần; đăng nhập xong phải đổi mật khẩu. Các tài khoản khác do ADMIN tạo trong app. Sai mật khẩu 5 lần thì phải đợi 15 phút. Khi chạy sau reverse proxy, proxy phải ghi header `X-Forwarded-For`.
+
 "Báo khi rảnh" cần đủ `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` trong `.env` (sửa xong thì restart server); thiếu khoá app vẫn chạy nhưng không gửi thông báo. Web Push chỉ chạy trên HTTPS hoặc `localhost`; iPhone cần iOS 16.4+ và phải cài lên màn hình chính. `GET /api/health` trả `ok` (không cần đăng nhập).
 
 ## Agent

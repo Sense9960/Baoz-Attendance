@@ -47,6 +47,12 @@ export async function addWatch(watcherId: string, targetId: string, now: Date = 
   return { targetId, watching: true };
 }
 
+// Account changes (lib/users.ts): drops the watches this user holds and/or those on them.
+export async function clearWatchesOf(userId: string, sides: { asWatcher: boolean; asTarget: boolean }): Promise<void> {
+  if (sides.asWatcher) await db.watch.deleteMany({ where: { watcherId: userId } });
+  if (sides.asTarget) await db.watch.deleteMany({ where: { targetId: userId } });
+}
+
 // Idempotent: cancelling a watch that does not exist is fine.
 export async function removeWatch(watcherId: string, targetId: string): Promise<WatchResult> {
   const { count } = await db.watch.deleteMany({ where: { watcherId, targetId } });

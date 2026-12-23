@@ -2,7 +2,8 @@
 // VAPID keys come from env and are read lazily; when they are missing or invalid,
 // push is a no-op (one warning, never throws) so the rest of the app keeps working.
 // Privacy: never log endpoints, user ids, names or payloads — only status codes.
-import webpush from "web-push";
+// Named imports: web-push 4 is ESM only and has no default export.
+import { sendNotification, setVapidDetails } from "web-push";
 import { db } from "@/lib/db";
 import type { PushPayload, pushSubscriptionSchema } from "@/lib/presence-contract";
 import type { z } from "zod";
@@ -15,6 +16,10 @@ export const PUSH_TEXT = {
   availableBody: "Bấm để xem trạng thái",
   meetingInviteTitle: (name: string) => `${name} mời bạn vào`,
   meetingInviteBody: (name: string) => `Đến lượt bạn gặp ${name}`,
+  // The boss's lock screen may be visible to others: the name only, never the reason.
+  meetingRequestTitle: (name: string) => `${name} xin gặp`,
+  meetingRequestBody: "Bấm để xem hàng chờ",
+  meetingReplyTitle: (name: string) => `${name} đã trả lời yêu cầu gặp`,
   url: "/",
 } as const;
 
@@ -46,7 +51,7 @@ function loadConfig(): VapidConfig | null {
   } else {
     try {
       // Validates the key format and the subject (mailto: or https:).
-      webpush.setVapidDetails(subject, publicKey, privateKey);
+      setVapidDetails(subject, publicKey, privateKey);
       config = { publicKey, privateKey, subject };
     } catch {
       warnOnce("Web Push disabled: VAPID keys or subject are invalid");
@@ -116,7 +121,7 @@ export async function sendPushToUsers(userIds: readonly string[], payload: PushP
   await Promise.all(
     subs.map(async (sub) => {
       try {
-        await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, body, {
+        await sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, body, {
           TTL: PUSH_TTL_SECONDS,
           urgency: "high",
           vapidDetails: config,

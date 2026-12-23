@@ -24,6 +24,12 @@ export type MeetingChangedEvent = {
 
 export type MeetingChangeListener = (event: MeetingChangedEvent) => void | Promise<void>;
 
+const SESSION_REVOKED = "session:revoked";
+const BOARD_CHANGED = "board:changed";
+
+// Every session of `userId` was revoked (locked, password changed): close their streams.
+export type SessionRevokedEvent = { userId: string };
+
 // One listener per open SSE connection; well above the size of one office.
 export const MAX_BUS_LISTENERS = 1000;
 
@@ -53,6 +59,23 @@ export function presenceListenerCount(): number {
 
 export function publishMeetingChange(event: MeetingChangedEvent): void {
   bus.emit(MEETING_CHANGED, event);
+}
+
+export function publishSessionRevoked(event: SessionRevokedEvent): void {
+  bus.emit(SESSION_REVOKED, event);
+}
+
+export function onSessionRevoked(listener: (event: SessionRevokedEvent) => void | Promise<void>): () => void {
+  return subscribe(SESSION_REVOKED, listener);
+}
+
+// Who is on the board, or their name/title, changed: streams resend the whole snapshot.
+export function publishBoardChange(): void {
+  bus.emit(BOARD_CHANGED, null);
+}
+
+export function onBoardChange(listener: () => void | Promise<void>): () => void {
+  return subscribe<null>(BOARD_CHANGED, listener);
 }
 
 // Same isolation and idempotent unsubscribe as onPresenceChange().
