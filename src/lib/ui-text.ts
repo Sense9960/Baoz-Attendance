@@ -66,6 +66,8 @@ export const WATCH_TEXT = {
 } as const;
 
 export const MEETING_TEXT = {
+  requestsLoadError: "Không tải được danh sách Xin gặp của bạn.",
+  queueStale: "Chưa cập nhật được hàng chờ, đang hiện danh sách cũ.",
   targetHidden: (name: string) => `${name} vừa ẩn trạng thái nên chưa gửi được. Chữ bạn gõ vẫn được giữ.`,
   request: "Xin gặp",
   reasonLabel: "Lý do (không bắt buộc)",
@@ -147,6 +149,7 @@ export const ACCOUNT_TEXT = {
 } as const;
 
 export const ADMIN_TEXT = {
+  leaveWarning: "Bạn chưa bấm Xong: mật khẩu vừa tạo sẽ mất. Vẫn rời trang?",
   link: "Quản lý tài khoản",
   title: "Quản lý tài khoản",
   back: "Về bảng trạng thái",

@@ -46,9 +46,9 @@ export function WatchButton({ targetId, watching, onOptimistic }: Props) {
     try {
       await apiJson<WatchResult>(`/api/watch/${encodeURIComponent(targetId)}`, { method: "DELETE" });
       setHint(null);
-    } catch {
+    } catch (err) {
       onOptimistic(targetId, undefined);
-      setError(WATCH_TEXT.error);
+      setError(watchErrorMessage(err instanceof ApiRequestError ? err.status : undefined));
     } finally {
       setPending(false);
     }

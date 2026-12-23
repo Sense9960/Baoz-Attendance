@@ -19,7 +19,8 @@ function errorMessage(err: unknown): string {
   if (!(err instanceof ApiRequestError)) return ME_TEXT.saveError;
   if (err.status === 404) return SECRETARY_TEXT.notBoss;
   if (err.status === 403) return ME_TEXT.forbidden;
-  return err.status === 400 ? err.message : ME_TEXT.saveError;
+  // 400: the server's own message; 0: no network.
+  return err.status === 400 || err.status === 0 ? err.message : ME_TEXT.saveError;
 }
 
 // Secretary sets the boss's status. Never sends `hidden`; the board updates over SSE.

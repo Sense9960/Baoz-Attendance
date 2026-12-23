@@ -274,6 +274,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
 - [x] **16. Xin gặp: nhân viên thấy kết quả** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: yêu cầu được "Mời vào" hoặc "Bỏ qua" vẫn hiện kết quả bên người xin tới khi bấm "Đã hiểu", xin lại, hoặc quá 2 giờ.
 - [x] **17. Làm gọn giao diện** (lead góp ý 2026-12-23) `[ui]`: hàng chờ lên trên bảng khi có người xin, số người chờ trên tiêu đề tab, dòng tóm tắt trạng thái, font Nunito, sửa lỗi bố cục ở 375px.
+- [x] **20. Sửa lỗi sau đợt rà màn hình** `[ui]` (`tag` thông báo đẩy chờ `[backend]`): đổi trạng thái xoá ghi chú cũ, giờ kết thúc, hết phiên, mất mạng, mật khẩu vừa tạo, Xin gặp.
 
 ## Tiêu chí nghiệm thu
 
@@ -415,3 +416,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 19: form dùng `noValidate` + `FormField` vì câu báo lỗi của trình duyệt theo ngôn ngữ trình duyệt, không theo app; ô email đăng nhập là controlled vì React 19 xoá ô uncontrolled sau mỗi server action.
 - Bước 20 [ui]: đổi sang trạng thái khác thì ghi chú đã lưu bị xoá (người dùng duyệt), chữ đang gõ chưa lưu thì gửi kèm; thư ký đổi trạng thái vẫn giữ ghi chú. Giờ kết thúc chỉ lưu bằng nút "Đặt giờ"/Enter, giờ đã qua được hiểu là ngày mai và ghi rõ trên màn hình.
 - Bước 20 [ui]: trang nhận được cookie nhưng không còn phiên hợp lệ cũng được coi là hết phiên; đang ẩn thì form Xin gặp mới giữ nguyên chữ nhưng khoá nút gửi; đăng xuất lúc mất mạng thì chặn lại và báo.
+- Bước 20 [ui]: client dùng đúng schema email của server; mật khẩu mới giữ một ô cho mỗi người; cảnh báo rời trang chặn được tải lại, đóng tab, link trong app, không chặn nút Back; mất kết nối báo bằng dải cố định trên đầu bảng.

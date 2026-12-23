@@ -17,7 +17,7 @@ import {
   type Status,
 } from "@/lib/presence-contract";
 import { STATUS_META } from "@/lib/status-meta";
-import { ME_TEXT } from "@/lib/ui-text";
+import { COMMON_TEXT, ME_TEXT } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
 import { ApiRequestError, apiJson } from "./api-client";
 import { type Duration, toTimerFields } from "./duration";
@@ -117,7 +117,8 @@ export function MyPresencePanel() {
       setNote(saved.note ?? "");
     } catch (err) {
       setMe(previous);
-      setError(err instanceof ApiRequestError && err.status === 403 ? ME_TEXT.forbidden : ME_TEXT.saveError);
+      const status = err instanceof ApiRequestError ? err.status : undefined;
+      setError(status === 0 ? COMMON_TEXT.offline : status === 403 ? ME_TEXT.forbidden : ME_TEXT.saveError);
     } finally {
       setPending(false);
     }

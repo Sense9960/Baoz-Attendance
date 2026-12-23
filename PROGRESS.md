@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 17:45 | step 20 (ui) phần 3 | email kiểm tra giống server, email trùng báo dưới ô; giữ đủ mật khẩu vừa tạo và cảnh báo khi rời trang; báo mất mạng (form, dải trên đầu trang); Xin gặp tải lỗi thì có báo | ngắt mạng → dải "Mất kết nối mạng"; /admin đặt lại 2 người → 2 ô mật khẩu, tải lại trang bị hỏi | chưa thử trên trình duyệt; nút Back của trình duyệt không chặn được
 2026-12-23 17:20 | step 20 (ui) phần 2 | thông báo dùng `tag` từ payload; hết phiên về /login có câu giải thích và quay lại trang cũ; "Báo khi rảnh" gửi ngay, không chờ hộp xin quyền; sếp bật Ẩn không làm mất lý do đang gõ | khoá nv1 khi đang mở `/` → về /login thấy "Phiên đăng nhập đã hết"; boss bật Ẩn khi nv1 đang gõ → form còn | chưa thử trên trình duyệt; BE chưa gửi `tag`
 2026-12-23 17:00 | step 20 (ui) phần 1 | đổi trạng thái thì xoá ghi chú cũ (giữ chữ đang gõ dở); giờ "Tới giờ" chỉ lưu khi bấm "Đặt giờ"/Enter; giờ sang ngày sau ghi "ngày mai" | đặt ghi chú → chuyển Có mặt: ghi chú mất; chọn giờ đã qua: hiện "tới HH:mm ngày mai" | chưa thử trên trình duyệt
 2026-12-23 15:39 | step 19 (ui) | Form đăng nhập, đổi mật khẩu, tài khoản báo lỗi tiếng Việt ngay dưới ô (thay câu của trình duyệt); sai mật khẩu không còn xoá email; thêm trang 404 và trang lỗi tiếng Việt | Bấm Đăng nhập khi thiếu mật khẩu: hiện "Bạn chưa nhập mật khẩu.", con trỏ vào ô mật khẩu; mở /abc: trang 404 tiếng Việt | Chưa thử trên điện thoại thật

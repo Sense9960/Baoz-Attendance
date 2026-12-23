@@ -1,5 +1,6 @@
 // Thin fetch helpers for /api/presence*. Types come from the shared contract only.
 import type { ApiError } from "@/lib/presence-contract";
+import { COMMON_TEXT } from "@/lib/ui-text";
 import { expiredLoginPath } from "./session-paths";
 
 export class ApiRequestError extends Error {
@@ -19,11 +20,16 @@ export function markSigningOut(): void {
 }
 
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiRequestError(COMMON_TEXT.offline, 0); // never reached the server
+  }
   if (!res.ok) {
     // Session ended (expired, revoked, account locked): back to the sign-in page.
     if (res.status === 401 && !signingOut && typeof window !== "undefined" && window.location.pathname !== "/login") {

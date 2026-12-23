@@ -6,7 +6,7 @@ import { loginErrors, type LoginErrors } from "@/components/form-errors";
 import { FormField } from "@/components/FormField";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ACCOUNT_TEXT, LOGIN_TEXT } from "@/lib/ui-text";
+import { COMMON_TEXT, ACCOUNT_TEXT, LOGIN_TEXT } from "@/lib/ui-text";
 import { loginAction, type LoginState } from "./actions";
 
 const inputClass = "h-12 rounded-xl bg-background px-3";
@@ -29,10 +29,17 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
     if (state.error) passwordRef.current?.focus();
   }, [state]);
 
+  const [offline, setOffline] = useState(false);
+
   function check(e: FormEvent<HTMLFormElement>) {
     const found = loginErrors(email, passwordRef.current?.value ?? "");
     setErrors(found);
-    if (!found.email && !found.password) return;
+    if (!found.email && !found.password) {
+      // Without a network the server action would end on the crash page and lose the form.
+      setOffline(!navigator.onLine);
+      if (!navigator.onLine) e.preventDefault();
+      return;
+    }
     e.preventDefault(); // also stops the server action
     (found.email ? emailRef : passwordRef).current?.focus();
   }
@@ -88,6 +95,12 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           <AlertDescription className="text-destructive">{state.error}</AlertDescription>
         </Alert>
       ) : null}
+
+      {offline && (
+        <p role="alert" className="text-sm text-destructive">
+          {COMMON_TEXT.offline}
+        </p>
+      )}
 
       <Button type="submit" size="lg" disabled={pending} className="h-12 rounded-xl text-base">
         {pending ? LOGIN_TEXT.submitting : LOGIN_TEXT.submit}

@@ -103,9 +103,9 @@ export function MeetingRequestButton({ targetId, targetName, canAskAgain, reques
     try {
       await apiJson<MeetingCancelResult>(url, { method: "DELETE" });
       void refetch();
-    } catch {
+    } catch (err) {
       setRequests((prev) => replaceRequest(prev, snapshot));
-      setError(MEETING_TEXT.error);
+      setError(meetingErrorMessage(err instanceof ApiRequestError ? err.status : undefined));
     } finally {
       setPending(false);
     }
