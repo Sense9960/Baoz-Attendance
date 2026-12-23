@@ -65,6 +65,7 @@ Product luôn chạy code của `main`. Không deploy thứ người dùng chưa
   `PresenceStatus` ở bất kỳ chỗ nào khác. Watch chỉ bị lấy và xoá trong `takeWatcherIds()`, gọi từ `setPresence()`.
 - Chỉ `lib/meeting.ts` ghi bảng `MeetingRequest`; chỉ người được xin gặp quản lý hàng chờ của mình; không lưu lịch sử (yêu cầu đã có `outcome` bị xoá sau 2 giờ), không log lý do hay ai xin gặp ai. Hàng chờ luôn lọc `outcome: null`.
 - Chỉ `lib/users.ts` (và `scripts/create-admin.mjs`) ghi bảng `User`. Khoá, không xoá. Đổi mật khẩu hoặc khoá thì phải tăng `sessionVersion` và gọi `publishSessionRevoked()`.
+- Middleware chỉ được gửi cookie phiên khi `mayRenewSession()` cho phép; cookie của middleware đè cookie của server action trên Cloudflare.
 - Không lấy role từ JWT/`auth()`: luôn dùng `getSessionUser()` hoặc `requireRole()` (đọc DB). Trang phải chuyển sang `/account` khi `mustChangePassword`.
 - Role `SECRETARY` = STAFF + đổi trạng thái của BOSS qua `setPresenceFor()`; không được đổi `hidden`.
 - Trạng thái bị ẩn phải lọc ở phía server trong `getPresenceList()`; không bao giờ

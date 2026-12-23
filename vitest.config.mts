@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Imports "next/server" without an extension, which only a bundler resolves.
+    server: { deps: { inline: ["next-auth"] } },
     include: ["**/*.test.ts"],
     // .claude/worktrees holds other checkouts with their own node_modules.
     exclude: ["node_modules", ".next", ".claude", ".open-next", ".wrangler"],

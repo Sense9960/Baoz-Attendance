@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 16:49 | step 20 (backend) | sửa lỗi trên bản Cloudflare: đăng xuất không hết phiên, đổi mật khẩu xong không đăng nhập lại được; middleware chỉ gia hạn cookie khi mở/tải lại trang | bấm Đăng xuất → mở lại `/` phải về `/login`; đổi mật khẩu → đăng nhập bằng mật khẩu mới vào được ngay | product chưa có bản sửa này
 2026-12-23 16:27 | step 20 (backend) | mỗi loại thông báo đẩy có `tag` riêng theo người (`PUSH_TAG` trong `lib/push.ts`) để tin sau không đè tin khác | `npm test`; sau khi FE đổi `sw.js`: hai người xin gặp thì máy sếp hiện hai thông báo | chờ FE dùng `tag` trong `public/sw.js`
 2026-12-23 16:25 | step 20 (backend) | gộp nhánh `cloudflare` vào `one-main`; `npm run dev` chạy lại được, dùng D1 cục bộ (`lib/dev-runtime.ts`); chép dữ liệu PostgreSQL cục bộ sang D1 cục bộ | `npm run dev` → đăng nhập, đổi trạng thái có hẹn giờ, trình duyệt thứ hai đổi theo, hết giờ tự về "Có mặt" | người dùng chưa xem ở local; chưa gộp vào `main`
 2026-12-23 17:45 | step 20 (ui) phần 3 | email kiểm tra giống server, email trùng báo dưới ô; giữ đủ mật khẩu vừa tạo và cảnh báo khi rời trang; báo mất mạng (form, dải trên đầu trang); Xin gặp tải lỗi thì có báo | ngắt mạng → dải "Mất kết nối mạng"; /admin đặt lại 2 người → 2 ô mật khẩu, tải lại trang bị hỏi | chưa thử trên trình duyệt; nút Back của trình duyệt không chặn được
