@@ -5,7 +5,7 @@ import {
   type MyMeetingRequest,
   type PresenceCard,
 } from "@/lib/presence-contract";
-import { MEETING_TEXT, WATCH_TEXT } from "@/lib/ui-text";
+import { COMMON_TEXT, MEETING_TEXT, WATCH_TEXT } from "@/lib/ui-text";
 import type { PushHint, PushSetupResult } from "./watch-logic";
 
 // The viewer's own card never gets the button. A hidden card only keeps it for someone who
@@ -105,5 +105,6 @@ export function meetingPushHint(result: PushSetupResult): PushHint {
 }
 
 export function meetingErrorMessage(status: number | undefined): string {
+  if (status === 0) return COMMON_TEXT.offline;
   return status === 404 || status === 400 ? MEETING_TEXT.notFound : MEETING_TEXT.error;
 }

@@ -1,6 +1,6 @@
 // Pure helpers for the "Báo khi rảnh" button (no React, no browser APIs).
 import type { PresenceCard } from "@/lib/presence-contract";
-import { WATCH_TEXT } from "@/lib/ui-text";
+import { COMMON_TEXT, WATCH_TEXT } from "@/lib/ui-text";
 
 // Outcome of ensurePushSubscription() in push-client.ts.
 export type PushSetupResult = "subscribed" | "denied" | "unsupported" | "not-configured" | "failed";
@@ -64,5 +64,6 @@ export function pushResultToHint(result: PushSetupResult): PushHint {
 
 // Message for a failed POST/DELETE /api/watch/{id}.
 export function watchErrorMessage(status: number | undefined): string {
+  if (status === 0) return COMMON_TEXT.offline;
   return status === 409 ? WATCH_TEXT.alreadyAvailable : WATCH_TEXT.error;
 }

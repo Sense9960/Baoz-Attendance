@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { getSessionUser, signOut } from "@/lib/auth";
 import { hasRole, STATUS_EDITOR_ROLES } from "@/lib/auth/roles";
 import { ACCOUNT_TEXT, ADMIN_TEXT, BOARD_TEXT, COMMON_TEXT, INSTALL_TEXT } from "@/lib/ui-text";
+import { SignOutForm } from "@/components/SignOutForm";
+import { expiredLoginPath } from "@/components/session-paths";
 
 export default async function HomePage() {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(expiredLoginPath("/"));
   if (user.mustChangePassword) redirect("/account");
 
   const canEdit = hasRole(user, STATUS_EDITOR_ROLES);
@@ -52,7 +54,7 @@ export default async function HomePage() {
           >
             <KeyRound aria-hidden className="size-5" />
           </Button>
-          <form action={signOutAction}>
+          <SignOutForm action={signOutAction}>
             <Button
               type="submit"
               variant="ghost"
@@ -62,7 +64,7 @@ export default async function HomePage() {
             >
               <LogOut aria-hidden className="size-5" />
             </Button>
-          </form>
+          </SignOutForm>
         </nav>
       </header>
 

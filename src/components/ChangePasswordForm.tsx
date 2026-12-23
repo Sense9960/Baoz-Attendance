@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PASSWORD_MIN_LENGTH, type ChangePasswordInput } from "@/lib/account-contract";
 import { ACCOUNT_TEXT } from "@/lib/ui-text";
 import { passwordFieldErrors, type PasswordField } from "./account-logic";
-import { ApiRequestError, apiJson } from "./api-client";
+import { ApiRequestError, apiJson, markSigningOut } from "./api-client";
 import { FormField } from "./FormField";
 
 const FIELDS = [
@@ -35,9 +35,10 @@ export function ChangePasswordForm() {
     try {
       await apiJson<{ ok: true }>("/api/account/password", { method: "POST", body: JSON.stringify(body) });
       // The server signed out every session, this one included.
+      markSigningOut();
       window.location.assign("/login?changed=1");
     } catch (err) {
-      const expected = err instanceof ApiRequestError && (err.status === 400 || err.status === 429);
+      const expected = err instanceof ApiRequestError && [0, 400, 429].includes(err.status);
       setError(expected ? err.message : ACCOUNT_TEXT.error);
       setPending(false);
     }

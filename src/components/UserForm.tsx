@@ -16,13 +16,14 @@ type Props = {
   user?: AdminUser;
   lockRole?: boolean; // admins cannot demote themselves
   pending: boolean;
+  serverEmailError?: string | null;
   onSubmit: (values: UserFormValues) => void;
   onCancel: () => void;
 };
 
 const fieldClass = "h-11 rounded-xl bg-background px-3";
 
-export function UserForm({ user, lockRole = false, pending, onSubmit, onCancel }: Props) {
+export function UserForm({ user, lockRole = false, pending, serverEmailError, onSubmit, onCancel }: Props) {
   const id = useId();
   const [values, setValues] = useState<UserFormValues>({
     name: user?.name ?? "",
@@ -83,7 +84,7 @@ export function UserForm({ user, lockRole = false, pending, onSubmit, onCancel }
             set({ email: e.target.value });
             setErrors((v) => ({ ...v, email: null }));
           }}
-          error={errors.email}
+          error={errors.email ?? serverEmailError}
           className={fieldClass}
         />
       )}

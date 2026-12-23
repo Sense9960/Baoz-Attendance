@@ -13,10 +13,11 @@ import type {
   UpdateUserInput,
 } from "@/lib/account-contract";
 import { ADMIN_TEXT } from "@/lib/ui-text";
-import { adminErrorMessage, upsertUser } from "./admin-logic";
+import { adminErrorMessage, upsertReveal, upsertUser } from "./admin-logic";
 import { ApiRequestError, apiJson } from "./api-client";
 import { PasswordReveal } from "./PasswordReveal";
 import { UserForm, type UserFormValues } from "./UserForm";
+import { useLeaveWarning } from "./useLeaveWarning";
 import { UserItem } from "./UserItem";
 
 const URL_USERS = "/api/admin/users";
@@ -27,8 +28,9 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<{ key: string; message: string } | null>(null);
-  const [reveal, setReveal] = useState<AdminUserWithPassword | null>(null);
+  const [error, setError] = useState<{ key: string; message: string; status?: number } | null>(null);
+  const [reveals, setReveals] = useState<AdminUserWithPassword[]>([]);
+  useLeaveWarning(reveals.length > 0, ADMIN_TEXT.leaveWarning);
 
   const load = useCallback(async () => {
     setLoadFailed(false);
@@ -44,8 +46,8 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
   }, [load]);
 
   useEffect(() => {
-    if (reveal) window.scrollTo({ top: 0 });
-  }, [reveal]);
+    if (reveals.length > 0) window.scrollTo({ top: 0 });
+  }, [reveals]);
 
   async function run(key: string, task: () => Promise<void>): Promise<boolean> {
     setBusy(key);
@@ -55,7 +57,7 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
       return true;
     } catch (err) {
       const status = err instanceof ApiRequestError ? err.status : undefined;
-      setError({ key, message: adminErrorMessage(status, err instanceof Error ? err.message : "") });
+      setError({ key, status, message: adminErrorMessage(status, err instanceof Error ? err.message : "") });
       return false;
     } finally {
       setBusy(null);
@@ -64,7 +66,7 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
 
   function showPassword(result: AdminUserWithPassword) {
     setUsers((list) => upsertUser(list ?? [], result.user));
-    setReveal(result);
+    setReveals((list) => upsertReveal(list, result));
   }
 
   async function create(values: UserFormValues) {
@@ -93,6 +95,9 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
       ),
     );
 
+  // 409 on create = this email already has an account.
+  const emailTaken = error?.key === NEW && error.status === 409;
+
   if (loadFailed) {
     return (
       <Card className="items-start gap-2 rounded-2xl p-4">
@@ -116,13 +121,24 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {reveal && <PasswordReveal key={reveal.password} result={reveal} onClose={() => setReveal(null)} />}
+      {reveals.map((reveal) => (
+        <PasswordReveal
+          key={reveal.password}
+          result={reveal}
+          onClose={() => setReveals((list) => list.filter((r) => r !== reveal))}
+        />
+      ))}
 
       {creating ? (
         <Card className="gap-3 rounded-2xl p-4 shadow-sm">
           <h2 className="text-base font-semibold">{ADMIN_TEXT.newUser}</h2>
-          <UserForm pending={busy === NEW} onSubmit={(v) => void create(v)} onCancel={() => setCreating(false)} />
-          {error?.key === NEW && (
+          <UserForm
+            pending={busy === NEW}
+            serverEmailError={emailTaken ? error.message : null}
+            onSubmit={(v) => void create(v)}
+            onCancel={() => setCreating(false)}
+          />
+          {error?.key === NEW && !emailTaken && (
             <p role="alert" className="text-sm text-destructive">
               {error.message}
             </p>

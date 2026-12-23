@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTime, presenceSummary, timeToUntilIso } from "./presence-format";
+import { formatTime, formatUntil, presenceSummary, timeToUntilIso } from "./presence-format";
 
 describe("presence-format", () => {
   it("formats UTC time in Asia/Ho_Chi_Minh", () => {
@@ -23,5 +23,22 @@ describe("presenceSummary", () => {
   });
   it("says when there is no timer", () => {
     expect(presenceSummary("BUSY", null)).toBe("Đang họp · không hẹn giờ");
+  });
+});
+
+describe("formatUntil", () => {
+  const now = new Date("2026-12-23T08:00:00Z"); // 15:00 in Vietnam
+
+  it("shows only the time for today", () => {
+    expect(formatUntil("2026-12-23T09:00:00Z", now)).toBe("16:00");
+  });
+
+  it("says tomorrow when the Vietnam date differs", () => {
+    expect(formatUntil("2026-12-24T07:00:00Z", now)).toBe("14:00 ngày mai");
+    expect(formatUntil(timeToUntilIso("14:00", now), now)).toBe("14:00 ngày mai");
+  });
+
+  it("is used in the summary line", () => {
+    expect(presenceSummary("BUSY", "2026-12-24T07:00:00Z", now)).toBe("Đang họp · tới 14:00 ngày mai");
   });
 });

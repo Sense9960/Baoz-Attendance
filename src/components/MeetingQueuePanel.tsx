@@ -4,14 +4,18 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MEETING_REPLY_PRESETS, type MeetingQueue } from "@/lib/presence-contract";
-import { MEETING_TEXT } from "@/lib/ui-text";
-import { apiJson } from "./api-client";
+import { COMMON_TEXT, MEETING_TEXT } from "@/lib/ui-text";
+import { ApiRequestError, apiJson } from "./api-client";
 import { formatWait, removeQueueItem } from "./meeting-logic";
 import { MeetingNotifyButton } from "./MeetingNotifyButton";
 import type { useMeetingQueue } from "./useMeetingQueue";
 import { cn } from "@/lib/utils";
 
 // Boss/admin block: who asked to meet, oldest first. Collapses to one row when nobody waits.
+function queueError(err: unknown): string {
+  return err instanceof ApiRequestError && err.status === 0 ? COMMON_TEXT.offline : MEETING_TEXT.error;
+}
+
 export function MeetingQueuePanel({ queue }: { queue: ReturnType<typeof useMeetingQueue> }) {
   const { items, setItems, loaded, loadFailed, refetch } = queue;
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -36,9 +40,9 @@ export function MeetingQueuePanel({ queue }: { queue: ReturnType<typeof useMeeti
           ? await apiJson<MeetingQueue>(`${path}/invite`, { method: "POST" })
           : await apiJson<MeetingQueue>(path, { method: "DELETE" });
       setItems(next.items);
-    } catch {
+    } catch (err) {
       setItems(snapshot);
-      setError(MEETING_TEXT.error);
+      setError(queueError(err));
       void refetch();
     } finally {
       setBusyId(null);
@@ -54,8 +58,8 @@ export function MeetingQueuePanel({ queue }: { queue: ReturnType<typeof useMeeti
         body: JSON.stringify({ reply: text }),
       });
       setItems(next.items);
-    } catch {
-      setError(MEETING_TEXT.error);
+    } catch (err) {
+      setError(queueError(err));
       void refetch();
     } finally {
       setBusyId(null);
@@ -157,6 +161,12 @@ export function MeetingQueuePanel({ queue }: { queue: ReturnType<typeof useMeeti
             );
           })}
         </ol>
+      )}
+
+      {loadFailed && items.length > 0 && (
+        <p role="status" className="w-full text-sm text-destructive">
+          {MEETING_TEXT.queueStale}
+        </p>
       )}
 
       <MeetingNotifyButton compact={collapsed} />

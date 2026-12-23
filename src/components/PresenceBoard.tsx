@@ -5,12 +5,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BOARD_TEXT } from "@/lib/ui-text";
+import { BOARD_TEXT, MEETING_TEXT } from "@/lib/ui-text";
 import { canShowMeetingButton, requestForTarget } from "./meeting-logic";
 import { MeetingRequestButton } from "./MeetingRequestButton";
 import { SecretaryControls } from "./SecretaryControls";
 import { StatusCard } from "./StatusCard";
 import { useMeetingRequests } from "./useMeetingRequests";
+import { ConnectionBanner } from "./ConnectionBanner";
 import { usePresenceStream } from "./usePresenceStream";
 import { cardSignature, VIEWER_CARD_EVENT } from "./viewer-card";
 import { WatchButton } from "./WatchButton";
@@ -30,7 +31,16 @@ export function PresenceBoard({
   // Status editors already see their own state in the panel above the board.
   const cards = hideViewerCard && viewerId ? allCards.filter((c) => c.userId !== viewerId) : allCards;
   const [overrides, setOverrides] = useState<WatchOverrides>({});
-  const { requests, setRequests, refetch: refetchRequests } = useMeetingRequests();
+  const meetings = useMeetingRequests();
+  const { requests, setRequests, refetch: refetchRequests } = meetings;
+  // Targets whose "Xin gặp" form is open: it stays (with the typed text) if they hide.
+  const [drafting, setDrafting] = useState<readonly string[]>([]);
+  const setDraft = useCallback((targetId: string, open: boolean) => {
+    setDrafting((prev) => {
+      const rest = prev.filter((id) => id !== targetId);
+      return open ? [...rest, targetId] : rest;
+    });
+  }, []);
 
   // Tell the boss panel when the viewer's own card changes (the first value is skipped).
   const viewerCard = allCards.find((c) => c.userId === viewerId);
@@ -81,10 +91,14 @@ export function PresenceBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      {!connected && (
-        <p role="status" className="text-center text-xs text-muted-foreground">
-          {BOARD_TEXT.reconnecting}
-        </p>
+      <ConnectionBanner connected={connected} />
+      {!meetings.loaded && meetings.loadFailed && (
+        <Alert variant="destructive" className="flex flex-col items-start gap-2 rounded-2xl p-4">
+          <AlertDescription className="text-destructive">{MEETING_TEXT.requestsLoadError}</AlertDescription>
+          <Button variant="outline" className="h-11 px-4" onClick={() => void refetchRequests()}>
+            {BOARD_TEXT.retry}
+          </Button>
+        </Alert>
       )}
       {/* Editors have their own panel above: no "nobody here" box under it. */}
       {cards.length === 0 ? (
@@ -97,7 +111,7 @@ export function PresenceBoard({
         <div className="flex flex-col gap-4" aria-live="polite">
           {cards.map((card) => {
             const request = requestForTarget(requests, card.userId);
-            const showMeeting = canShowMeetingButton(card, viewerId, !!request);
+            const showMeeting = meetings.loaded && canShowMeetingButton(card, viewerId, !!request || drafting.includes(card.userId));
             return (
               <StatusCard
                 key={card.userId}
@@ -121,6 +135,7 @@ export function PresenceBoard({
                           request={request}
                           setRequests={setRequests}
                           refetch={refetchRequests}
+                          onEditingChange={setDraft}
                         />
                       )}
                     </div>

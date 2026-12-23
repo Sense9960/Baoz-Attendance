@@ -17,10 +17,11 @@ import {
   type Status,
 } from "@/lib/presence-contract";
 import { STATUS_META } from "@/lib/status-meta";
-import { ME_TEXT } from "@/lib/ui-text";
+import { COMMON_TEXT, ME_TEXT } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
 import { ApiRequestError, apiJson } from "./api-client";
 import { type Duration, toTimerFields } from "./duration";
+import { noteForSave } from "./note-logic";
 import { DurationPicker } from "./DurationPicker";
 import { presenceSummary } from "./presence-format";
 import { shortcutKeyFor, statusFromShortcut } from "./status-shortcuts";
@@ -91,7 +92,8 @@ export function MyPresencePanel() {
   }) {
     if (!me || pending) return;
     const previous = me;
-    const nextNote = patch.note ?? note;
+    const nextNote =
+      patch.note ?? noteForSave({ status: me.status, nextStatus: patch.status, saved: me.note ?? "", draft: note });
     const nextHidden = patch.hidden ?? me.hidden;
     const nextDuration = patch.duration ?? duration;
 
@@ -115,7 +117,8 @@ export function MyPresencePanel() {
       setNote(saved.note ?? "");
     } catch (err) {
       setMe(previous);
-      setError(err instanceof ApiRequestError && err.status === 403 ? ME_TEXT.forbidden : ME_TEXT.saveError);
+      const status = err instanceof ApiRequestError ? err.status : undefined;
+      setError(status === 0 ? COMMON_TEXT.offline : status === 403 ? ME_TEXT.forbidden : ME_TEXT.saveError);
     } finally {
       setPending(false);
     }
@@ -221,9 +224,11 @@ export function MyPresencePanel() {
         <DurationPicker
           value={duration}
           disabled={pending}
+          onSubmitTime={() => current && void save({ status: current })}
           onChange={(next) => {
             setDuration(next);
-            if (current && !(next.kind === "until" && !next.time)) void save({ status: current, duration: next });
+            // A typed time is saved by "Đặt giờ" only, not on every keystroke.
+            if (current && next.kind !== "until") void save({ status: current, duration: next });
           }}
         />
       </Card>

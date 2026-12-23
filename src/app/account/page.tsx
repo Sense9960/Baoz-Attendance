@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getSessionUser, signOut } from "@/lib/auth";
 import { ACCOUNT_TEXT, COMMON_TEXT } from "@/lib/ui-text";
+import { SignOutForm } from "@/components/SignOutForm";
+import { expiredLoginPath } from "@/components/session-paths";
 
 export default async function AccountPage() {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(expiredLoginPath("/account"));
 
   async function signOutAction() {
     "use server";
@@ -31,11 +33,11 @@ export default async function AccountPage() {
           <ChangePasswordForm />
         </CardContent>
       </Card>
-      <form action={signOutAction} className="mt-auto flex justify-center pt-2">
+      <SignOutForm action={signOutAction} className="mt-auto flex flex-col items-center pt-2">
         <Button type="submit" variant="ghost" className="h-11 text-sm text-muted-foreground">
           {COMMON_TEXT.signOut}
         </Button>
-      </form>
+      </SignOutForm>
     </main>
   );
 }

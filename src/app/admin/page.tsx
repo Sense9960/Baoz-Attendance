@@ -3,10 +3,11 @@ import { AdminUsers } from "@/components/AdminUsers";
 import { PageHeader } from "@/components/PageHeader";
 import { getSessionUser } from "@/lib/auth";
 import { ADMIN_TEXT } from "@/lib/ui-text";
+import { expiredLoginPath } from "@/components/session-paths";
 
 export default async function AdminPage() {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(expiredLoginPath("/admin"));
   if (user.role !== "ADMIN" || user.mustChangePassword) redirect("/");
 
   return (

@@ -7,7 +7,7 @@ import type { PresenceCard } from "@/lib/presence-contract";
 import { getStatusMeta } from "@/lib/status-meta";
 import { BOARD_TEXT } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
-import { formatTime } from "./presence-format";
+import { formatTime, formatUntil } from "./presence-format";
 
 type Props = {
   card: PresenceCard;
@@ -63,7 +63,7 @@ export function StatusCard({ card, action }: Props) {
             <Clock aria-hidden className="size-4 shrink-0" />
             <span>
               {BOARD_TEXT.since} {formatTime(card.updatedAt)}
-              {card.until && ` · ${BOARD_TEXT.until} ${formatTime(card.until)}`}
+              {card.until && ` · ${BOARD_TEXT.until} ${formatUntil(card.until)}`}
             </span>
           </p>
         )}

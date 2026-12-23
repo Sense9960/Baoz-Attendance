@@ -273,6 +273,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [x] **17. Làm gọn giao diện** (lead góp ý 2026-12-23) `[ui]`: hàng chờ lên trên bảng khi có người xin, số người chờ trên tiêu đề tab, dòng tóm tắt trạng thái, font Nunito, sửa lỗi bố cục ở 375px.
 - [x] **18. Chạy trên Cloudflare** (theo yêu cầu 2026-12-23) `[backend]`: Workers + D1 thay cho Node + PostgreSQL, app chạy trong một Durable Object, alarm 30 giây thay `setInterval`. Tính năng và API không đổi. Cách chạy và deploy: `README.md`.
 - [x] **20. Gộp về một bản code** (theo yêu cầu 2026-12-23) `[backend]`: `main` chứa đúng code chạy trên product, `npm run dev` dùng D1 cục bộ thay PostgreSQL.
+- [x] **20. Sửa lỗi sau đợt rà màn hình** `[ui]` (`tag` thông báo đẩy: `[backend]` xong): đổi trạng thái xoá ghi chú cũ, giờ kết thúc, hết phiên, mất mạng, mật khẩu vừa tạo, Xin gặp.
 
 ## Tiêu chí nghiệm thu
 
@@ -427,3 +428,6 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 20: `.dev.vars` là nơi duy nhất đặt secret ở local; `npm run dev` nạp nó trước nên nó thắng `.env` cũ.
 - Bước 20: khi chép dữ liệu PostgreSQL sang D1 cục bộ thì bỏ `PushSubscription`, vì subscription gắn với khoá VAPID cũ; ai cần thì bấm bật thông báo lại.
 - Bước 20: `PushPayload` có thêm `tag` (lead chốt): `available:<id sếp>`, `meeting-request:<id người xin>`, `meeting-answer:<id sếp>` (mời vào và trả lời nhanh dùng chung). Chỉ chứa id. `public/sw.js` do FE đổi để dùng trường này.
+- Bước 20 [ui]: đổi sang trạng thái khác thì ghi chú đã lưu bị xoá (người dùng duyệt), chữ đang gõ chưa lưu thì gửi kèm; thư ký đổi trạng thái vẫn giữ ghi chú. Giờ kết thúc chỉ lưu bằng nút "Đặt giờ"/Enter, giờ đã qua được hiểu là ngày mai và ghi rõ trên màn hình.
+- Bước 20 [ui]: trang nhận được cookie nhưng không còn phiên hợp lệ cũng được coi là hết phiên; đang ẩn thì form Xin gặp mới giữ nguyên chữ nhưng khoá nút gửi; đăng xuất lúc mất mạng thì chặn lại và báo.
+- Bước 20 [ui]: client dùng đúng schema email của server; mật khẩu mới giữ một ô cho mỗi người; cảnh báo rời trang chặn được tải lại, đóng tab, link trong app, không chặn nút Back; mất kết nối báo bằng dải cố định trên đầu bảng.
