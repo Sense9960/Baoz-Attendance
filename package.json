@@ -10,7 +10,6 @@
     "cf:build": "opennextjs-cloudflare build",
     "cf:dev": "wrangler dev",
     "cf:deploy": "opennextjs-cloudflare deploy",
-    "db:diff": "prisma migrate diff --from-local-d1 --to-schema-datamodel prisma/schema.prisma --script",
     "db:migrate": "wrangler d1 migrations apply office-status --local",
     "user:create-admin": "node scripts/create-admin.mjs",
     "agent:dsh": "npx -y @deepseek-ai/dsh@0.3.0-rc.4 web"

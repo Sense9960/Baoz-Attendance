@@ -8,16 +8,16 @@ PLAN.md là nguồn chuẩn duy nhất cho phạm vi, data model, API và tiêu 
 
 ## Tech stack
 Next.js 15 (App Router) + TypeScript strict · Tailwind + shadcn/ui ·
-Prisma + PostgreSQL · Auth.js v5 (Credentials + bcrypt) · Zod ·
-Server-Sent Events · web-push (VAPID) · Vitest · Docker Compose.
+Prisma + Cloudflare D1 · Auth.js v5 (Credentials + bcrypt) · Zod ·
+Server-Sent Events · web-push (VAPID) · Vitest · Cloudflare Workers (OpenNext + Durable Object).
 
 ## Lệnh thường dùng
-- Dev dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status`); Docker Compose chỉ dùng từ bước 10
-- `npm run dev` — chạy dev server ở cổng 3000
+- Nhánh `cloudflare` chạy trên Cloudflare Workers + D1; bản Node + PostgreSQL ở nhánh `main`. Không dùng `npm run dev` ở nhánh này
+- `npm run cf:build` — build cho Workers (chạy lại sau mỗi lần sửa code) · `npm run cf:dev` — chạy bản vừa build ở cổng 8787 với D1 cục bộ · `npm run cf:deploy` — đưa bản vừa build lên Cloudflare
 - `npm run lint` · `npm run typecheck` (tsc --noEmit) · `npm test` (Vitest)
-- `npx prisma migrate dev --name <tên>` (hoặc `npm run db:migrate`) · `npx prisma db seed` (hoặc `npm run db:seed`; in mật khẩu mới của 4 user mẫu ra console)
-- `npm run user:create-admin -- --email <email> --name "<tên>"` — tạo ADMIN đầu tiên trên server mới (`--email <email> --reset`: cấp lại mật khẩu + quyền ADMIN); in mật khẩu tạm 1 lần
-- `npm run build` — build production (output: standalone)
+- `npm run db:migrate` — áp migration vào D1 cục bộ · Migration mới: lưu `schema.prisma` cũ ra file tạm, sửa schema, chạy `npx prisma migrate diff --from-schema-datamodel <file cũ> --to-schema-datamodel prisma/schema.prisma --script`, lưu kết quả thành `prisma/d1-migrations/000N_<tên>.sql`; không sửa file cũ
+- `npm run user:create-admin -- --email <email> --name "<tên>"` — tạo ADMIN đầu tiên trong D1 cục bộ, thêm `--remote` cho D1 thật (`--email <email> --reset`: cấp lại mật khẩu + quyền ADMIN); in mật khẩu tạm 1 lần
+- `npm run typecheck` gồm cả `worker.ts` (dùng `tsconfig.worker.json`)
 - `npm run agent:dsh` — mở DeepSeek Harness Web UI (http://127.0.0.1:3080) cho repo này; cần Node 24.22+ và DeepSeek API key nhập trong giao diện dsh
 
 ## Cấu trúc thư mục
@@ -27,11 +27,13 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
 - `src/lib/`: toàn bộ logic nghiệp vụ, chia theo phần:
   - `lib/auth/`: `index.ts` (`auth`, `signIn`, `signOut`, `getSessionUser()`, `requireRole()`) · `config.ts` (Edge-safe, dùng trong middleware) · `credentials.ts` · `password.ts` (bcryptjs) · `roles.ts` (`hasRole`, `STATUS_EDITOR_ROLES`) · `redirect.ts`
   - `lib/presence-contract.ts`: hợp đồng chung backend ↔ UI (Zod `presenceUpdateSchema`, type `PresenceCard`, `MyPresence`, `ApiError`, `PresenceEvent`); chỉ đổi khi cả hai bên biết
-  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · `lib/scheduler.ts` (interval 30 giây: hết hạn `until` + `AUTO_OFF_TIME`) · `lib/push.ts` (`sendPushToUsers`, `saveSubscription`, `deleteSubscription`, `getVapidPublicKey`, `PUSH_TEXT`) · `lib/watch.ts` (`listWatches`, `addWatch`, `removeWatch`) · `lib/meeting.ts` (`requestMeeting`, `cancelMeeting`, `listMyMeetings`, `getMeetingQueue`, `inviteMeeting`, `dismissMeeting`); `bus.ts` có thêm `publishMeetingChange`/`onMeetingChange`, `http.ts` có thêm `readOptionalJsonBody()`
+  - `lib/db.ts` · `lib/http.ts` (`HttpError`, `errorResponse()`, `readJsonBody()`) · `lib/presence.ts` (`setPresence`, `getPresenceList`, `getPresenceCard`, `getMyPresence`) · `lib/bus.ts` (EventEmitter singleton: `publishPresenceChange`, `onPresenceChange`) · `lib/presence-stream.ts` (SSE) · `lib/status-meta.ts` · `lib/ui-text.ts` (chữ tiếng Việt) · `lib/scheduler.ts` (alarm 30 giây: hết hạn `until` + `AUTO_OFF_TIME`) · `lib/push.ts` (`sendPushToUsers`, `saveSubscription`, `deleteSubscription`, `getVapidPublicKey`, `PUSH_TEXT`) · `lib/watch.ts` (`listWatches`, `addWatch`, `removeWatch`) · `lib/meeting.ts` (`requestMeeting`, `cancelMeeting`, `listMyMeetings`, `getMeetingQueue`, `inviteMeeting`, `dismissMeeting`); `bus.ts` có thêm `publishMeetingChange`/`onMeetingChange`, `http.ts` có thêm `readOptionalJsonBody()`
   - `lib/users.ts` (tạo/sửa/khoá user, đặt lại và đổi mật khẩu) · `lib/account-contract.ts` (hợp đồng Zod/type cho `/api/admin/users*`, `/api/account/password`) · `lib/auth/login.ts` (đăng nhập có giới hạn số lần) · `lib/auth/throttle.ts` (`createThrottle`) · `presence.ts` có thêm `setPresenceFor` · `meeting.ts` có thêm `replyMeeting`, `clearMeetingsOf` · `bus.ts` có thêm sự kiện thu hồi phiên và đổi bảng
 - `scripts/`: script chạy tay bằng Node thuần (`create-admin.mjs`)
 - `src/components/`: giao diện (`components/ui/`: component shadcn/ui, thêm bằng `npx shadcn@latest add <tên>`)
-- `src/instrumentation.ts`: khởi động scheduler khi server chạy (chỉ runtime nodejs)
+- `worker.ts`: điểm vào Cloudflare (Worker chuyển tiếp + Durable Object `OfficeServer`); `wrangler.jsonc`: cấu hình; `prisma/d1-migrations/`: migration SQL của D1
+- `src/instrumentation.ts`: đăng ký tick của scheduler lên `globalThis` để alarm trong `worker.ts` gọi (chỉ runtime nodejs)
+- `src/lib/server-state.ts` (state trên `globalThis`, dọn khi Durable Object tạo lại) · `src/lib/d1-column-types.ts` (sửa kiểu cột adapter D1 đoán sai)
 - `src/middleware.ts`: chặn mọi trang khi chưa đăng nhập; không áp dụng cho `/api/*`
 - `src/types/next-auth.d.ts`: thêm `id`, `role` vào `Session.user`
 - Test đặt cạnh file nguồn, tên `*.test.ts`; cấu hình ở `vitest.config.mts`
@@ -55,7 +57,8 @@ Toàn bộ code nằm trong `src/` (alias `@/*` → `src/*`). Trong tài liệu,
   Mẫu route: `try { const user = await requireRole("BOSS", "ADMIN"); ... } catch (err) { return errorResponse(err); }`.
 - Route SSE và push: `export const runtime = 'nodejs'` và
   `export const dynamic = 'force-dynamic'`.
-- Prisma client và event bus là singleton, gắn vào `globalThis`.
+- Prisma client và event bus là singleton, gắn vào `globalThis`. State mới gắn với Durable Object (timer, binding, stream) phải được dọn trong `startServerState()`.
+- D1 không có transaction và mỗi truy vấn là một lượt đi về: mỗi thay đổi quan trọng phải là MỘT câu lệnh; truy vấn độc lập thì chạy song song. `upsert` không để `update: {}` (Prisma sẽ đọc rồi mới ghi). Cột `DateTime` mới phải thêm vào `DATE_COLUMNS`.
 - Lưu thời gian theo UTC; hiển thị theo giờ Asia/Ho_Chi_Minh.
 - Chữ trên giao diện bằng tiếng Việt, gom vào `lib/status-meta.ts` / file hằng số;
   tên biến, comment và commit message bằng tiếng Anh.

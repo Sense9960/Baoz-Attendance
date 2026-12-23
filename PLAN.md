@@ -274,6 +274,7 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
 - [x] **16. Xin gặp: nhân viên thấy kết quả** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: yêu cầu được "Mời vào" hoặc "Bỏ qua" vẫn hiện kết quả bên người xin tới khi bấm "Đã hiểu", xin lại, hoặc quá 2 giờ.
 - [x] **17. Làm gọn giao diện** (lead góp ý 2026-12-23) `[ui]`: hàng chờ lên trên bảng khi có người xin, số người chờ trên tiêu đề tab, dòng tóm tắt trạng thái, font Nunito, sửa lỗi bố cục ở 375px.
+- [x] **18. Chạy trên Cloudflare** (theo yêu cầu 2026-12-23, chỉ nhánh `cloudflare`) `[backend]`: Workers + D1 thay cho Node + PostgreSQL, app chạy trong một Durable Object, alarm 30 giây thay `setInterval`. Tính năng và API không đổi. Cách chạy và deploy: `README.md`.
 
 ## Tiêu chí nghiệm thu
 
@@ -412,3 +413,11 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 16: "Đã hiểu" dùng chung `DELETE /api/meeting/[targetId]` và chỉ báo SSE cho chính người xin (hàng chờ không đổi). Xin lại sau khi có kết quả = yêu cầu mới, xếp cuối hàng, sếp được báo lại ngay (không vướng giới hạn 5 phút, vì sếp đã xử lý yêu cầu trước).
 - Bước 16 [ui]: "Xin gặp lại" gửi luôn lý do cũ; gửi yêu cầu không chờ hộp xin quyền thông báo; thẻ đang ẩn vẫn hiện/huỷ được yêu cầu đã có.
 - Bước 17: đổi font sang Nunito (next/font, latin + vietnamese) vì app đang rơi về Times New Roman và Geist không có bộ tiếng Việt; chip hẹn giờ xuống dòng thay vì cuộn ngang.
+- Bước 18: nhánh `cloudflare` chỉ dùng D1 (SQLite); migration PostgreSQL bị bỏ ở nhánh này (vẫn còn ở `main`), thay bằng `prisma/d1-migrations/`. Các mục trên nói về PostgreSQL, Docker, `npm run dev` chỉ đúng cho `main`. Thư viện thêm (người dùng đã duyệt): `@opennextjs/cloudflare`, `@prisma/adapter-d1`, `wrangler`.
+- Bước 18: cả app nằm trong MỘT Durable Object `main` vì bus, SSE và bộ đếm đăng nhập nằm trong bộ nhớ, và gói miễn phí chỉ cho Worker thường 10 ms CPU (không đủ cho bcrypt). Đặt ở `apac` cho gần D1.
+- Bước 18: scheduler chạy bằng alarm của Durable Object mỗi 30 giây, đặt lịch lần sau trước rồi mới làm, nên lỗi một lượt không làm dừng. Object bị tạo lại thì `globalThis` vẫn còn, nên constructor gọi `startServerState()` để bỏ state cũ.
+- Bước 18: mỗi sự kiện SSE chỉ nạp card một lần cho mọi người xem rồi che theo từng người; ba bảng user/presence/watch đọc song song vì mỗi truy vấn D1 là một lượt đi về.
+- Bước 18: D1 không có transaction. Khoá user là một câu UPDATE duy nhất nên quyền mất ngay; bước dọn sau đó (Watch, Xin gặp, push) lỗi thì bấm lưu lại là dọn tiếp, và push không bao giờ gửi cho tài khoản đang khoá. Watch, Xin gặp, subscription và trạng thái đều ghi bằng một câu `INSERT ... ON CONFLICT`.
+- Bước 18: adapter D1 đoán kiểu dữ liệu theo giá trị, nên ghi chú giống ngày giờ từng làm hỏng API; `lib/d1-column-types.ts` chỉ cho các cột ngày giờ thật được coi là ngày giờ.
+- Bước 18: SQLite không giới hạn độ dài cột; giới hạn do Zod kiểm tra ở mọi đường ghi. Tên được sắp xếp bằng `localeCompare("vi")` vì SQLite xếp "Đ" sau "Z".
+- Bước 18: `worker.ts` tự ghi `x-forwarded-proto`, `x-forwarded-host`, `x-forwarded-for` (từ `cf-connecting-ip`), không tin giá trị client gửi.
