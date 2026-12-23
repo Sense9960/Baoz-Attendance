@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 17:00 | step 20 (ui) phần 1 | đổi trạng thái thì xoá ghi chú cũ (giữ chữ đang gõ dở); giờ "Tới giờ" chỉ lưu khi bấm "Đặt giờ"/Enter; giờ sang ngày sau ghi "ngày mai" | đặt ghi chú → chuyển Có mặt: ghi chú mất; chọn giờ đã qua: hiện "tới HH:mm ngày mai" | chưa thử trên trình duyệt
 2026-12-23 15:39 | step 19 (ui) | Form đăng nhập, đổi mật khẩu, tài khoản báo lỗi tiếng Việt ngay dưới ô (thay câu của trình duyệt); sai mật khẩu không còn xoá email; thêm trang 404 và trang lỗi tiếng Việt | Bấm Đăng nhập khi thiếu mật khẩu: hiện "Bạn chưa nhập mật khẩu.", con trỏ vào ô mật khẩu; mở /abc: trang 404 tiếng Việt | Chưa thử trên điện thoại thật
 2026-12-23 16:00 | step 16-17 [ui] | kết quả Xin gặp cho nhân viên; hàng chờ lên đầu + số trên tab; tóm tắt trạng thái; font Nunito; sửa bố cục 375px | nv1 xin gặp → boss bấm Mời vào → nv1 thấy lời mời; tab boss hiện "(1) Office Status" | lead đang xem bằng mắt; chưa push
 2026-12-23 09:55 | step 16 (backend) | nhân viên biết kết quả Xin gặp: cột `outcome`/`resolvedAt` (migration `meeting_outcome`, chỉ thêm), Mời vào/Bỏ qua đánh dấu thay vì xoá, `MyMeetingRequest.outcome`, scheduler xoá sau 2 giờ | `npm run db:migrate` → nv1 xin gặp, boss bấm "Bỏ qua" → `GET /api/meeting` của nv1 có `outcome: "dismissed"`, `position: 0`; hàng chờ của boss không còn nv1 | UI bước 16 (phiên kia)

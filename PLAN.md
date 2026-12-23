@@ -413,3 +413,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 16 [ui]: "Xin gặp lại" gửi luôn lý do cũ; gửi yêu cầu không chờ hộp xin quyền thông báo; thẻ đang ẩn vẫn hiện/huỷ được yêu cầu đã có.
 - Bước 17: đổi font sang Nunito (next/font, latin + vietnamese) vì app đang rơi về Times New Roman và Geist không có bộ tiếng Việt; chip hẹn giờ xuống dòng thay vì cuộn ngang.
 - Bước 19: form dùng `noValidate` + `FormField` vì câu báo lỗi của trình duyệt theo ngôn ngữ trình duyệt, không theo app; ô email đăng nhập là controlled vì React 19 xoá ô uncontrolled sau mỗi server action.
+- Bước 20 [ui]: đổi sang trạng thái khác thì ghi chú đã lưu bị xoá (người dùng duyệt), chữ đang gõ chưa lưu thì gửi kèm; thư ký đổi trạng thái vẫn giữ ghi chú. Giờ kết thúc chỉ lưu bằng nút "Đặt giờ"/Enter, giờ đã qua được hiểu là ngày mai và ghi rõ trên màn hình.
