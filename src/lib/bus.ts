@@ -70,12 +70,15 @@ export function onSessionRevoked(listener: (event: SessionRevokedEvent) => void 
 }
 
 // Who is on the board, or their name/title, changed: streams resend the whole snapshot.
+// The event carries nothing; it is an object so that streams can share work per event.
+export type BoardChangeEvent = Record<string, never>;
+
 export function publishBoardChange(): void {
-  bus.emit(BOARD_CHANGED, null);
+  bus.emit(BOARD_CHANGED, {} satisfies BoardChangeEvent);
 }
 
-export function onBoardChange(listener: () => void | Promise<void>): () => void {
-  return subscribe<null>(BOARD_CHANGED, listener);
+export function onBoardChange(listener: (event: BoardChangeEvent) => void | Promise<void>): () => void {
+  return subscribe(BOARD_CHANGED, listener);
 }
 
 // Same isolation and idempotent unsubscribe as onPresenceChange().

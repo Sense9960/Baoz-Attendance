@@ -5,32 +5,51 @@ Phạm vi và kế hoạch chi tiết: xem `PLAN.md`. Quy ước code: xem `AGEN
 
 ## Cách chạy
 
-Yêu cầu: Node.js 22, PostgreSQL 19 chạy ở `localhost:5433` với database `office_status` đã tạo sẵn.
+App chạy trên Cloudflare Workers với database D1. Trên máy cũng dùng D1 (một file trong `.wrangler/`), không cần cài database hay có tài khoản Cloudflare.
+
+Yêu cầu: Node.js 22.9 trở lên.
 
 ```bash
 npm install
-cp .env.example .env    # rồi điền DATABASE_URL...
-npx auth secret         # sinh AUTH_SECRET (ghi vào .env.local)
-npm run db:migrate      # tạo bảng (chạy lại sau mỗi lần pull có migration mới)
-npm run db:seed         # tạo 4 user mẫu, in email + mật khẩu ra console
-npx web-push generate-vapid-keys  # chép 2 khoá vào VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY trong .env
-npm run dev             # http://localhost:3000
+npx prisma generate
+cp .env.example .dev.vars   # rồi điền AUTH_SECRET và khoá VAPID
+npm run db:migrate          # tạo bảng trong D1 cục bộ
+npm run user:create-admin -- --email it@congty.vn --name "Quản trị"
+npm run dev                 # http://localhost:3000, sửa code thấy ngay
 ```
 
-Mở http://localhost:3000 sẽ bị chuyển sang `/login`; đăng nhập bằng một tài khoản do `npm run db:seed` in ra.
+Sau mỗi lần pull có migration mới thì chạy lại `npm run db:migrate`. Dữ liệu cục bộ tách hẳn với D1 thật. Khi khởi động, `npm run dev` cảnh báo về Durable Object `OfficeServer`; bỏ qua được, vì ở chế độ này Next.js chạy thẳng trong Node.
+
+Muốn chạy đúng bản sẽ deploy (trong Durable Object): `npm run cf:build && npm run cf:dev`, mở http://localhost:8787.
+
+### Deploy
+
+Link thật nằm sau Cloudflare Access: phải đăng nhập bằng email được cho phép rồi mới tới trang `/login` của app. Danh sách email sửa ở Cloudflare dashboard, mục Zero Trust → Access.
+
+Lần đầu: `npx wrangler login`, rồi `npx wrangler secret put <TÊN>` cho `AUTH_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. `AUTO_OFF_TIME` nằm trong `wrangler.jsonc`.
+
+Product luôn chạy code của `main`. Khi thay đổi đã gộp vào `main` và đã xem ở local, đứng ở `main` rồi chạy:
+
+```bash
+npm run lint && npm run typecheck && npm test
+npx wrangler d1 migrations apply office-status --remote   # chỉ khi có migration mới
+npm run cf:build && npm run cf:deploy
+```
+
+Đang mở app thì bị ngắt vài giây rồi tự nối lại. Đổi `AUTH_SECRET` thì mọi người phải đăng nhập lại; đổi khoá VAPID thì mọi người phải bật lại thông báo.
 
 ### Tạo tài khoản
 
-Trên server mới (không có seed), tạo quản trị viên đầu tiên:
+Quản trị viên đầu tiên tạo bằng lệnh; thêm `--remote` để ghi vào D1 thật:
 
 ```bash
-npm run user:create-admin -- --email it@congty.vn --name "Quản trị"
-npm run user:create-admin -- --email it@congty.vn --reset   # quên mật khẩu
+npm run user:create-admin -- --email it@congty.vn --name "Quản trị" --remote
+npm run user:create-admin -- --email it@congty.vn --reset --remote   # quên mật khẩu
 ```
 
-Lệnh in mật khẩu tạm một lần; đăng nhập xong phải đổi mật khẩu. Các tài khoản khác do ADMIN tạo trong app. Sai mật khẩu 5 lần thì phải đợi 15 phút. Khi chạy sau reverse proxy, proxy phải ghi header `X-Forwarded-For`.
+Lệnh in mật khẩu tạm một lần; đăng nhập xong phải đổi mật khẩu. Các tài khoản khác do ADMIN tạo trong app. Sai mật khẩu 5 lần thì phải đợi 15 phút.
 
-"Báo khi rảnh" cần đủ `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` trong `.env` (sửa xong thì restart server); thiếu khoá app vẫn chạy nhưng không gửi thông báo. Web Push chỉ chạy trên HTTPS hoặc `localhost`; iPhone cần iOS 16.4+ và phải cài lên màn hình chính. `GET /api/health` trả `ok` (không cần đăng nhập).
+"Báo khi rảnh" cần đủ ba biến `VAPID_*`; thiếu khoá app vẫn chạy nhưng không gửi thông báo. Tạo khoá bằng `npx web-push generate-vapid-keys`. iPhone cần iOS 16.4+ và phải cài lên màn hình chính. `GET /api/health` trả `ok` (không cần đăng nhập app).
 
 ## Agent
 

@@ -34,6 +34,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+import { db } from "./db";
 import { onPresenceChange, type PresenceChangeListener } from "./bus";
 import { addWatch, listWatches, removeWatch } from "./watch";
 
@@ -68,6 +69,12 @@ describe("addWatch", () => {
     await addWatch("nv1", "boss");
     await addWatch("nv1", "boss");
     expect(store.watches).toHaveLength(1);
+  });
+
+  it("never sends an empty upsert update, which Prisma turns into read-then-insert", async () => {
+    await addWatch("nv1", "boss");
+    const { update } = vi.mocked(db.watch.upsert).mock.lastCall![0];
+    expect(Object.keys(update)).not.toEqual([]);
   });
 
   it("returns 400 for watching yourself", async () => {

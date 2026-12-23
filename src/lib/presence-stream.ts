@@ -1,11 +1,18 @@
 // Server-Sent Events stream behind GET /api/presence/stream.
 // Sends `snapshot` on open and when the board's people change, `update` per bus change
-// (card built for THIS viewer, so hidden masking stays per-viewer), `meeting` when a "Xin gặp" queue this viewer is part
-// of changed (only `targetId`, never names or reasons), and `ping` to keep proxies/tunnels
-// from cutting it. Privacy: never log card contents, queues or who is connected.
-import { onBoardChange, onMeetingChange, onPresenceChange, onSessionRevoked } from "@/lib/bus";
+// (card built for THIS viewer, so hidden masking stays per-viewer), `meeting` when a "Xin gặp"
+// queue this viewer is part of changed (only `targetId`, never names or reasons), and `ping`
+// to keep proxies/tunnels from cutting it. Privacy: never log card contents, queues or who is connected.
+import {
+  type BoardChangeEvent,
+  onBoardChange,
+  onMeetingChange,
+  onPresenceChange,
+  onSessionRevoked,
+  type PresenceChangedEvent,
+} from "@/lib/bus";
 import { HttpError } from "@/lib/http";
-import { getPresenceCard, getPresenceList } from "@/lib/presence";
+import { type CardListFor, getPresenceList, loadPresenceCard, loadPresenceList } from "@/lib/presence";
 import type { PresenceEvent } from "@/lib/presence-contract";
 
 export const PING_INTERVAL_MS = 25_000;
@@ -26,6 +33,18 @@ export function formatSseEvent(event: string, data: unknown): string {
 export function formatPresenceEvent(event: PresenceEvent): string {
   return formatSseEvent(event.type, event);
 }
+
+// The bus hands every stream the same event object: the first stream loads, the others reuse.
+function oncePerEvent<E extends object, T>(load: (event: E) => Promise<T>): (event: E) => Promise<T> {
+  const loaded = new WeakMap<E, Promise<T>>();
+  return (event) => {
+    const result = loaded.get(event) ?? load(event);
+    loaded.set(event, result);
+    return result;
+  };
+}
+const cardOfEvent = oncePerEvent((event: PresenceChangedEvent) => loadPresenceCard(event.userId));
+const listOfEvent = oncePerEvent<BoardChangeEvent, CardListFor>(() => loadPresenceList());
 
 type StreamOptions = {
   viewerId: string;
@@ -69,11 +88,11 @@ export function createPresenceStream({
           });
       };
 
-      const unsubscribe = onPresenceChange(({ userId, showStatus }) => {
-        if (!showStatus) return; // not on the board
+      const unsubscribe = onPresenceChange((event) => {
+        if (!event.showStatus) return; // not on the board
         schedule(async () => {
           try {
-            const card = await getPresenceCard(userId, viewerId);
+            const card = (await cardOfEvent(event))(viewerId);
             return formatPresenceEvent({ type: "update", card });
           } catch (err) {
             if (err instanceof HttpError && err.status === 404) return null; // user deleted
@@ -92,8 +111,8 @@ export function createPresenceStream({
         if (userId === viewerId) cleanup();
       });
 
-      const unsubscribeBoard = onBoardChange(() => {
-        schedule(async () => formatPresenceEvent({ type: "snapshot", cards: await getPresenceList(viewerId) }));
+      const unsubscribeBoard = onBoardChange((event) => {
+        schedule(async () => formatPresenceEvent({ type: "snapshot", cards: (await listOfEvent(event))(viewerId) }));
       });
 
       const ping = setInterval(() => send(formatSseEvent("ping", {})), pingMs);

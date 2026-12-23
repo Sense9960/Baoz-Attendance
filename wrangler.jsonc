@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "office-status",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "office-status",
+      "database_id": "4df5f177-32cd-453b-a408-3214d19c8f6d",
+      "migrations_dir": "prisma/d1-migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "OFFICE", "class_name": "OfficeServer" }],
+    // A deploy replaces the running object at once instead of within minutes.
+    "code_update_strategy": { "mode": "immediate" }
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OfficeServer"] }],
+  // Secrets are never listed here: AUTH_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+  // VAPID_SUBJECT (`wrangler secret put <NAME>`, or .dev.vars for cf:dev).
+  "vars": {
+    "AUTH_TRUST_HOST": "true",
+    "AUTO_OFF_TIME": "19:00"
+  }
+}

@@ -4,7 +4,16 @@ import type { PresenceCard } from "@/lib/presence-contract";
 
 const getPresenceList = vi.hoisted(() => vi.fn(async () => [] as PresenceCard[]));
 const getPresenceCard = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/presence", () => ({ getPresenceList, getPresenceCard }));
+const cardFor = vi.hoisted(() => vi.fn<(viewerId: string) => Partial<PresenceCard>>(() => ({})));
+const listFor = vi.hoisted(() => vi.fn<(viewerId: string) => PresenceCard[]>(() => []));
+vi.mock("@/lib/presence", () => ({
+  getPresenceList,
+  loadPresenceList: async () => (viewerId: string) => listFor(viewerId),
+  loadPresenceCard: async (userId: string) => {
+    const loaded = await getPresenceCard(userId);
+    return (viewerId: string) => ({ ...loaded, ...cardFor(viewerId) });
+  },
+}));
 
 import {
   meetingListenerCount,
@@ -97,6 +106,24 @@ describe("createPresenceStream", () => {
     expect(presenceListenerCount()).toBe(before + 1);
     ac.abort();
     expect(presenceListenerCount()).toBe(before);
+  });
+
+  it("loads a changed card once for all streams, then masks it per viewer", async () => {
+    getPresenceCard.mockReset();
+    getPresenceCard.mockResolvedValue({ userId: "boss" });
+    cardFor.mockImplementation((viewerId) => ({ note: `for ${viewerId}` }));
+    const ac = new AbortController();
+    const streams = ["nv1", "nv2", "nv3"].map((viewerId) => createPresenceStream({ viewerId, signal: ac.signal }));
+    for (const stream of streams) await readText(stream, "event: snapshot");
+    publishPresenceChange({ userId: "boss", showStatus: true });
+    const texts = await Promise.all(streams.map((stream) => readText(stream, "event: update")));
+    expect(texts.map((t) => /for nv\d/.exec(t)?.[0])).toEqual(["for nv1", "for nv2", "for nv3"]);
+    expect(getPresenceCard).toHaveBeenCalledTimes(1);
+    publishPresenceChange({ userId: "boss", showStatus: true }); // a new event loads again
+    await Promise.all(streams.map((stream) => readText(stream, "event: update")));
+    expect(getPresenceCard).toHaveBeenCalledTimes(2);
+    cardFor.mockImplementation(() => ({}));
+    ac.abort();
   });
 
   it("resends the snapshot when the people on the board change", async () => {

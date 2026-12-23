@@ -78,11 +78,10 @@ import {
   localDateTimeParts,
   parseAutoOffTime,
   resetSchedulerState,
+  registerSchedulerTick,
   runSchedulerTick,
   safeSchedulerTick,
-  SCHEDULER_INTERVAL_MS,
   shouldAutoOff,
-  startScheduler,
 } from "./scheduler";
 
 // 2026-12-22 in Asia/Ho_Chi_Minh (UTC+7): 19:00 local = 12:00Z.
@@ -293,7 +292,7 @@ describe("runSchedulerTick (meeting cleanup)", () => {
   });
 });
 
-describe("safeSchedulerTick / startScheduler", () => {
+describe("safeSchedulerTick / registerSchedulerTick", () => {
   it("swallows errors (logs the message only)", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     store.findManyImpl = async () => {
@@ -315,26 +314,12 @@ describe("safeSchedulerTick / startScheduler", () => {
     await expect(safeSchedulerTick(MORNING)).resolves.not.toBeNull();
   });
 
-  it("is idempotent: one interval, ticks immediately and every 30 s", async () => {
-    vi.useFakeTimers();
-    const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
-    expect(startScheduler()).toBe(true);
-    expect(startScheduler()).toBe(false);
-    expect(setIntervalSpy).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(0);
-    const afterStart = findMany.mock.calls.length;
-    expect(afterStart).toBeGreaterThan(0); // immediate tick
-
-    await vi.advanceTimersByTimeAsync(SCHEDULER_INTERVAL_MS);
-    expect(findMany.mock.calls.length).toBeGreaterThan(afterStart);
-  });
-
-  it("keeps the singleton on globalThis across a module reload", async () => {
-    vi.useFakeTimers();
-    expect(startScheduler()).toBe(true);
-    vi.resetModules();
-    const reloaded = await import("./scheduler");
-    expect(reloaded.startScheduler()).toBe(false);
+  it("hands the tick to the worker's alarm", async () => {
+    const globals = globalThis as { officeSchedulerTick?: () => Promise<unknown> };
+    delete globals.officeSchedulerTick;
+    registerSchedulerTick();
+    await expect(globals.officeSchedulerTick!()).resolves.toMatchObject({ expired: 0 });
+    expect(purgeResolvedMeetings).toHaveBeenCalled();
+    delete globals.officeSchedulerTick;
   });
 });

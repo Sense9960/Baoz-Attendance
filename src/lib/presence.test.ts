@@ -28,25 +28,11 @@ const store = vi.hoisted(() => ({
   clock: new Date(0),
 }));
 
-type Select = {
-  presence?: unknown;
-  watchedBy?: { where: { watcherId: string } };
-  _count?: unknown;
-};
-
-function shape(user: FakeUser, select: Select) {
+function shape(user: FakeUser) {
   const p = store.presence.get(user.id);
   return {
     ...user,
     presence: p ? { status: p.status, note: p.note, until: p.until, hidden: p.hidden, updatedAt: p.updatedAt } : null,
-    ...(select.watchedBy
-      ? {
-          watchedBy: store.watches
-            .filter((w) => w.targetId === user.id && w.watcherId === select.watchedBy!.where.watcherId)
-            .map((w) => ({ watcherId: w.watcherId })),
-        }
-      : {}),
-    ...(select._count ? { _count: { watchedBy: store.watches.filter((w) => w.targetId === user.id).length } } : {}),
   };
 }
 
@@ -72,18 +58,27 @@ vi.mock("@/lib/db", () => ({
   db: {
     $queryRaw: queryRaw,
     user: {
-      findUnique: vi.fn(async ({ where, select }: { where: { id: string }; select: Select }) => {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
         const u = store.users.find((x) => x.id === where.id);
-        return u ? shape(u, select) : null;
+        return u ? shape(u) : null;
       }),
-      findMany: vi.fn(async ({ where, select }: { where: { showStatus: boolean }; select: Select }) =>
+      findMany: vi.fn(async ({ where }: { where: { showStatus: boolean } }) =>
         store.users
           .filter((u) => u.showStatus === where.showStatus)
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((u) => shape(u, select)),
+          .map((u) => shape(u)),
       ),
     },
-    presenceStatus: { upsert },
+    presenceStatus: {
+      upsert,
+      findUnique: vi.fn(async ({ where }: { where: { userId: string } }) => store.presence.get(where.userId) ?? null),
+      findMany: vi.fn(async () => [...store.presence.values()]),
+    },
+    watch: {
+      findMany: vi.fn(async ({ where }: { where: { targetId?: string } }) =>
+        store.watches.filter((w) => where.targetId === undefined || w.targetId === where.targetId),
+      ),
+    },
   },
 }));
 

@@ -32,14 +32,14 @@ Một project Next.js duy nhất, chạy Node (self-host), không tách backend 
 | --- | --- | --- |
 | Framework | Next.js 15 (App Router) + TypeScript | Route Handlers làm API |
 | UI | Tailwind CSS + shadcn/ui | Mobile-first |
-| Database | PostgreSQL + Prisma | Dev dùng PostgreSQL 19 cài sẵn trên máy (port 5433, database `office_status`) |
+| Database | Cloudflare D1 (SQLite) + Prisma | Trên máy: D1 cục bộ trong `.wrangler/` (bước 18, 20; trước đó là PostgreSQL) |
 | Auth | Auth.js (NextAuth v5), Credentials provider, mật khẩu băm bằng bcrypt | Session JWT, có `role` trong token |
 | Realtime | Server-Sent Events (SSE) | Route `runtime = 'nodejs'`, không deploy serverless |
 | Thông báo | Web Push với thư viện `web-push` + khoá VAPID | iPhone cần iOS 16.4+ và phải "Thêm vào màn hình chính" |
 | PWA | `manifest.webmanifest` + service worker tự viết (`public/sw.js`) | Không dùng plugin PWA nặng |
 | Validate | Zod | Cho mọi body của API |
 | Test | Vitest | Unit test cho `lib/` |
-| Chạy production | Docker Compose (app + postgres) | Đặt trên server công ty |
+| Chạy production | Cloudflare Workers + D1 | Bước 18; deploy từ `main`, xem `README.md` |
 
 ## Trạng thái và quy tắc
 
@@ -240,16 +240,13 @@ office-status/
 └─ .env.example
 ```
 
-Biến môi trường trong `.env.example`:
+Biến môi trường trong `.env.example` (`AUTO_OFF_TIME`, `AUTH_TRUST_HOST` nằm ở `wrangler.jsonc`):
 
 ```env
-DATABASE_URL="postgresql://postgres:MATKHAU@localhost:5433/office_status?schema=public"
 AUTH_SECRET=""
 VAPID_PUBLIC_KEY=""
 VAPID_PRIVATE_KEY=""
 VAPID_SUBJECT="mailto:it@congty.vn"
-AUTO_OFF_TIME="19:00"
-TZ="Asia/Ho_Chi_Minh"
 ```
 
 ## Các bước thực hiện
@@ -274,6 +271,8 @@ Làm theo thứ tự, mỗi bước chạy được và commit riêng. Bước n
 - [ ] **15. Đồng bộ lịch Outlook/Google** (theo yêu cầu 2026-12-23): có lịch họp thì tự chuyển "Đang họp". Chờ người dùng chọn cách kết nối.
 - [x] **16. Xin gặp: nhân viên thấy kết quả** (theo yêu cầu 2026-12-23) `[backend]` xong, `[ui]` xong: yêu cầu được "Mời vào" hoặc "Bỏ qua" vẫn hiện kết quả bên người xin tới khi bấm "Đã hiểu", xin lại, hoặc quá 2 giờ.
 - [x] **17. Làm gọn giao diện** (lead góp ý 2026-12-23) `[ui]`: hàng chờ lên trên bảng khi có người xin, số người chờ trên tiêu đề tab, dòng tóm tắt trạng thái, font Nunito, sửa lỗi bố cục ở 375px.
+- [x] **18. Chạy trên Cloudflare** (theo yêu cầu 2026-12-23) `[backend]`: Workers + D1 thay cho Node + PostgreSQL, app chạy trong một Durable Object, alarm 30 giây thay `setInterval`. Tính năng và API không đổi. Cách chạy và deploy: `README.md`.
+- [x] **20. Gộp về một bản code** (theo yêu cầu 2026-12-23) `[backend]`: `main` chứa đúng code chạy trên product, `npm run dev` dùng D1 cục bộ thay PostgreSQL.
 
 ## Tiêu chí nghiệm thu
 
@@ -289,6 +288,8 @@ MVP xong khi tất cả các ý sau đạt trên 1 iPhone và 1 Android thật:
 - [ ] Cài được lên màn hình chính, mở lên không có thanh địa chỉ trình duyệt.
 
 ## Triển khai
+
+**Từ bước 18, app chạy trên Cloudflare Workers + D1; cách deploy ở `README.md`.** Phần dưới là phương án tự đặt server trước đây, giữ để tham khảo.
 
 Chạy bằng Docker Compose trên server công ty (VM riêng nếu được cấp). Điểm bắt buộc là **HTTPS**: service worker và Web Push không chạy trên HTTP, trừ `localhost`.
 
@@ -412,4 +413,16 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 16: "Đã hiểu" dùng chung `DELETE /api/meeting/[targetId]` và chỉ báo SSE cho chính người xin (hàng chờ không đổi). Xin lại sau khi có kết quả = yêu cầu mới, xếp cuối hàng, sếp được báo lại ngay (không vướng giới hạn 5 phút, vì sếp đã xử lý yêu cầu trước).
 - Bước 16 [ui]: "Xin gặp lại" gửi luôn lý do cũ; gửi yêu cầu không chờ hộp xin quyền thông báo; thẻ đang ẩn vẫn hiện/huỷ được yêu cầu đã có.
 - Bước 17: đổi font sang Nunito (next/font, latin + vietnamese) vì app đang rơi về Times New Roman và Geist không có bộ tiếng Việt; chip hẹn giờ xuống dòng thay vì cuộn ngang.
+- Bước 18: chỉ dùng D1 (SQLite); migration PostgreSQL bị bỏ, thay bằng `prisma/d1-migrations/`. Các giả định trước bước 18 nói về PostgreSQL, Docker, seed không còn đúng. Thư viện thêm (người dùng đã duyệt): `@opennextjs/cloudflare`, `@prisma/adapter-d1`, `wrangler`.
+- Bước 18: cả app nằm trong MỘT Durable Object `main` vì bus, SSE và bộ đếm đăng nhập nằm trong bộ nhớ, và gói miễn phí chỉ cho Worker thường 10 ms CPU (không đủ cho bcrypt). Đặt ở `apac` cho gần D1.
+- Bước 18: scheduler chạy bằng alarm của Durable Object mỗi 30 giây, đặt lịch lần sau trước rồi mới làm, nên lỗi một lượt không làm dừng. Object bị tạo lại thì `globalThis` vẫn còn, nên constructor gọi `startServerState()` để bỏ state cũ.
+- Bước 18: mỗi sự kiện SSE chỉ nạp card một lần cho mọi người xem rồi che theo từng người; ba bảng user/presence/watch đọc song song vì mỗi truy vấn D1 là một lượt đi về.
+- Bước 18: D1 không có transaction. Khoá user là một câu UPDATE duy nhất nên quyền mất ngay; bước dọn sau đó (Watch, Xin gặp, push) lỗi thì bấm lưu lại là dọn tiếp, và push không bao giờ gửi cho tài khoản đang khoá. Watch, Xin gặp, subscription và trạng thái đều ghi bằng một câu `INSERT ... ON CONFLICT`.
+- Bước 18: adapter D1 đoán kiểu dữ liệu theo giá trị, nên ghi chú giống ngày giờ từng làm hỏng API; `lib/d1-column-types.ts` chỉ cho các cột ngày giờ thật được coi là ngày giờ.
+- Bước 18: SQLite không giới hạn độ dài cột; giới hạn do Zod kiểm tra ở mọi đường ghi. Tên được sắp xếp bằng `localeCompare("vi")` vì SQLite xếp "Đ" sau "Z".
+- Bước 18: `worker.ts` tự ghi `x-forwarded-proto`, `x-forwarded-host`, `x-forwarded-for` (từ `cf-connecting-ip`), không tin giá trị client gửi.
+- Bước 18 [ui]: manifest chuyển từ `app/manifest.ts` sang `app/manifest.webmanifest/route.ts` vì Next tự chèn link không có `crossorigin`; link duy nhất nằm trong `layout.tsx`.
 - Bước 19: form dùng `noValidate` + `FormField` vì câu báo lỗi của trình duyệt theo ngôn ngữ trình duyệt, không theo app; ô email đăng nhập là controlled vì React 19 xoá ô uncontrolled sau mỗi server action.
+- Bước 20: `npm run dev` là `next dev` chạy trong Node, lấy D1 cục bộ qua `getPlatformProxy()` của `wrangler` (không thêm thư viện), scheduler chạy bằng `setInterval` 30 giây trong `lib/dev-runtime.ts`. Chế độ này không đi qua `worker.ts` và Durable Object, nên phần đó phải thử bằng `cf:build` + `cf:dev`.
+- Bước 20: `.dev.vars` là nơi duy nhất đặt secret ở local; `npm run dev` nạp nó trước nên nó thắng `.env` cũ.
+- Bước 20: khi chép dữ liệu PostgreSQL sang D1 cục bộ thì bỏ `PushSubscription`, vì subscription gắn với khoá VAPID cũ; ai cần thì bấm bật thông báo lại.

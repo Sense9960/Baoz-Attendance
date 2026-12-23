@@ -41,7 +41,9 @@ function hasPrismaCode(err: unknown, code: string): boolean {
 }
 
 export async function listUsers(): Promise<AdminUserList> {
-  const users = await db.user.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], select: adminUserSelect });
+  const users = await db.user.findMany({ select: adminUserSelect });
+  // Active first, then by name (SQLite would sort "Đ" after "Z").
+  users.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "vi"));
   return { users };
 }
 

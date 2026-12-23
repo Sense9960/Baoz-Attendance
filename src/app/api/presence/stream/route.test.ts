@@ -8,7 +8,16 @@ const getPresenceList = vi.hoisted(() => vi.fn());
 const getPresenceCard = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth", () => ({ requireRole }));
-vi.mock("@/lib/presence", () => ({ getPresenceList, getPresenceCard }));
+const cardFor = vi.hoisted(() => vi.fn<(viewerId: string) => Partial<PresenceCard>>(() => ({})));
+const listFor = vi.hoisted(() => vi.fn<(viewerId: string) => PresenceCard[]>(() => []));
+vi.mock("@/lib/presence", () => ({
+  getPresenceList,
+  loadPresenceList: async () => (viewerId: string) => listFor(viewerId),
+  loadPresenceCard: async (userId: string) => {
+    const loaded = await getPresenceCard(userId);
+    return (viewerId: string) => ({ ...loaded, ...cardFor(viewerId) });
+  },
+}));
 
 import { GET } from "./route";
 
@@ -120,7 +129,8 @@ describe("GET /api/presence/stream", () => {
     const [update] = await readMessages(res, 1);
     expect(update!.event).toBe("update");
     expect(JSON.parse(update!.data!)).toEqual({ type: "update", card: card({ status: "DND" }) });
-    expect(getPresenceCard).toHaveBeenCalledWith("boss", "nv1");
+    expect(getPresenceCard).toHaveBeenCalledWith("boss");
+    expect(cardFor).toHaveBeenCalledWith("nv1");
   });
 
   it("skips users who are not on the board", async () => {

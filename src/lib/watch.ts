@@ -41,7 +41,9 @@ export async function addWatch(watcherId: string, targetId: string, now: Date = 
   await db.watch.upsert({
     where: { watcherId_targetId: { watcherId, targetId } },
     create: { watcherId, targetId },
-    update: {},
+    // Not empty on purpose: Prisma then sends one INSERT ... ON CONFLICT. With {} it reads first,
+    // and two quick taps can both try to insert (D1 has no transactions).
+    update: { watcherId },
   });
   refreshTargetCard(targetId);
   return { targetId, watching: true };
