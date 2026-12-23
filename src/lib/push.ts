@@ -105,7 +105,8 @@ function statusCodeOf(err: unknown): number | null {
 }
 
 // Sends `payload` to every PushSubscription of `userIds`, in parallel. A 404/410 means
-// the browser dropped the subscription, so it is deleted. Never throws on send errors.
+// the browser dropped the subscription, so it is deleted. Locked users are skipped even if
+// removing their subscriptions failed (D1 has no transactions). Never throws on send errors.
 export async function sendPushToUsers(userIds: readonly string[], payload: PushPayload): Promise<PushSendResult> {
   const result: PushSendResult = { sent: 0, removed: 0, failed: 0 };
   if (userIds.length === 0) return result;
@@ -113,7 +114,7 @@ export async function sendPushToUsers(userIds: readonly string[], payload: PushP
   if (!config) return result;
 
   const subs = await db.pushSubscription.findMany({
-    where: { userId: { in: [...userIds] } },
+    where: { userId: { in: [...userIds] }, user: { active: true } },
     select: { id: true, endpoint: true, p256dh: true, auth: true },
   });
   const body = JSON.stringify(payload);

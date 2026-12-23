@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -49,7 +49,7 @@ model PresenceStatus {
   userId    String    @id
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   status    Status
-  note      String?   @db.VarChar(80)
+  note      String?
   until     DateTime? // when expired, falls back to User.defaultStatus
   hidden    Boolean   @default(false)
   updatedAt DateTime  @updatedAt
@@ -87,8 +87,8 @@ model MeetingRequest {
   id          String          @id @default(cuid())
   requesterId String
   targetId    String
-  reason      String?         @db.VarChar(120)
-  reply       String?         @db.VarChar(80) // quick reply from the target ("10 phút nữa")
+  reason      String?
+  reply       String? // quick reply from the target ("10 phút nữa")
   outcome     MeetingOutcome? // null = still waiting in the queue
   resolvedAt  DateTime? // when `outcome` was set
   createdAt   DateTime        @default(now())

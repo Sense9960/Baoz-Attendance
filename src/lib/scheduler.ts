@@ -1,4 +1,4 @@
-// In-process scheduler (started once from instrumentation.ts). Every 30 s one tick:
+// Scheduler, run every 30 s by the Durable Object alarm in worker.ts. One tick:
 //  1. auto-off: once per local day, at/after AUTO_OFF_TIME (Asia/Ho_Chi_Minh), every
 //     status not OFF and not changed since today's cutoff becomes OFF;
 //  2. expiry: statuses whose `until` passed revert to the user's defaultStatus;
@@ -14,7 +14,6 @@ import {
   findExpiredPresenceUserIds,
 } from "@/lib/presence";
 
-export const SCHEDULER_INTERVAL_MS = 30_000;
 export const APP_TIME_ZONE = "Asia/Ho_Chi_Minh";
 export const DEFAULT_AUTO_OFF_TIME = "19:00";
 
@@ -82,18 +81,16 @@ export function shouldAutoOff(
 }
 
 type SchedulerState = {
-  timer: ReturnType<typeof setInterval> | null;
   running: boolean;
   lastAutoOffDate: string | null; // local date of the last successful auto-off (in memory)
   warnedAutoOffValue: string | null;
 };
 
-// Singleton on globalThis: HMR or a second register() call must not start a second interval.
+// Singleton on globalThis, shared by every copy of this module in the server bundle.
 const globalForScheduler = globalThis as unknown as { presenceScheduler?: SchedulerState };
 
 function state(): SchedulerState {
   return (globalForScheduler.presenceScheduler ??= {
-    timer: null,
     running: false,
     lastAutoOffDate: null,
     warnedAutoOffValue: null,
@@ -180,7 +177,7 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<TickResu
   return result;
 }
 
-// Interval callback: skips when the previous tick is still running, never throws.
+// Alarm callback: skips when the previous tick is still running, never throws.
 export async function safeSchedulerTick(now: Date = new Date()): Promise<TickResult | null> {
   const s = state();
   if (s.running) return null;
@@ -195,25 +192,13 @@ export async function safeSchedulerTick(now: Date = new Date()): Promise<TickRes
   }
 }
 
-// Idempotent: returns false if already started. Runs one tick right away (catches
-// statuses that expired while the server was down), then every 30 s.
-export function startScheduler(intervalMs: number = SCHEDULER_INTERVAL_MS): boolean {
-  const s = state();
-  if (s.timer) return false;
-  s.timer = setInterval(() => void safeSchedulerTick(), intervalMs);
-  s.timer.unref?.();
-  void safeSchedulerTick();
-  return true;
+// Hands the tick to worker.ts, whose Durable Object alarm calls it every 30 s. There is no
+// setInterval: timers die when the object is evicted, the alarm wakes it up again.
+export function registerSchedulerTick(): void {
+  (globalThis as { officeSchedulerTick?: typeof safeSchedulerTick }).officeSchedulerTick = () => safeSchedulerTick();
 }
 
-export function stopScheduler(): void {
-  const s = state();
-  if (s.timer) clearInterval(s.timer);
-  s.timer = null;
-}
-
-// Test helper: forget in-memory state (timer must be stopped first).
+// Test helper: forget in-memory state.
 export function resetSchedulerState(): void {
-  stopScheduler();
   delete globalForScheduler.presenceScheduler;
 }

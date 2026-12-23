@@ -39,10 +39,12 @@ const userCardSelect = {
   role: true,
   defaultStatus: true,
   createdAt: true,
-  presence: { select: presenceSelect },
 } satisfies Prisma.UserSelect;
 
-type UserCardRow = Prisma.UserGetPayload<{ select: typeof userCardSelect }>;
+type UserCardRow = Prisma.UserGetPayload<{ select: typeof userCardSelect }> & {
+  presence: PresenceState | null;
+  watcherIds: Set<string>;
+};
 
 const MINUTE_MS = 60_000;
 
@@ -67,10 +69,10 @@ export async function setPresence(
   input: PresenceUpdate,
   now: Date = new Date(),
 ): Promise<PresenceChange> {
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    select: { id: true, name: true, showStatus: true, presence: { select: presenceSelect } },
-  });
+  const [user, previous] = await Promise.all([
+    db.user.findUnique({ where: { id: userId }, select: { name: true, showStatus: true } }),
+    db.presenceStatus.findUnique({ where: { userId }, select: presenceSelect }),
+  ]);
   if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
 
   const until = computeUntil(input, now);
@@ -88,7 +90,7 @@ export async function setPresence(
     select: presenceSelect,
   });
 
-  const change: PresenceChange = { userId, showStatus: user.showStatus, previous: user.presence, current };
+  const change: PresenceChange = { userId, showStatus: user.showStatus, previous, current };
   await afterPresenceChange(change, user.name);
   return change;
 }
@@ -224,51 +226,74 @@ function toCard(user: UserCardRow, state: PresenceState, viewerId: string, watch
   };
 }
 
-function watchedBySelect(viewerId: string) {
-  return { where: { watcherId: viewerId }, select: { watcherId: true } } as const;
+// Card(s) loaded once and masked per viewer by the returned function. An SSE event uses one
+// load for every open stream, so its number of queries does not grow with the audience
+// (D1 limits the queries per request). The loaded data is unmasked: never send it as is.
+// Every query is a round trip to D1, so the three tables are read in parallel, not nested.
+export type CardFor = (viewerId: string) => PresenceCard;
+export type CardListFor = (viewerId: string) => PresenceCard[];
+
+async function cardFor(user: UserCardRow, now: Date): Promise<CardFor> {
+  const state = await resolveState(user, now);
+  return (viewerId) => toCard(user, state, viewerId, user.watcherIds.has(viewerId));
 }
 
-// Cards of everyone with showStatus = true, as seen by `viewerId`. Hidden cards
-// are masked here, on the server, for every viewer except the owner.
-export async function getPresenceList(viewerId: string, now: Date = new Date()): Promise<PresenceCard[]> {
-  const users = await db.user.findMany({
-    where: { showStatus: true },
-    orderBy: { name: "asc" },
-    select: { ...userCardSelect, watchedBy: watchedBySelect(viewerId) },
-  });
-  return Promise.all(
-    users.map(async (user) => toCard(user, await resolveState(user, now), viewerId, user.watchedBy.length > 0)),
+// Everyone with showStatus = true, by name.
+export async function loadPresenceList(now: Date = new Date()): Promise<CardListFor> {
+  const onBoard = { showStatus: true };
+  const [users, presences, watches] = await Promise.all([
+    db.user.findMany({ where: onBoard, select: userCardSelect }),
+    db.presenceStatus.findMany({ where: { user: onBoard }, select: { userId: true, ...presenceSelect } }),
+    db.watch.findMany({ where: { target: onBoard }, select: { targetId: true, watcherId: true } }),
+  ]);
+  users.sort((a, b) => a.name.localeCompare(b.name, "vi")); // SQLite would sort "Đ" after "Z"
+  const presenceOf = new Map(presences.map((p) => [p.userId, p]));
+  const watchersOf = new Map<string, Set<string>>(users.map((u) => [u.id, new Set()]));
+  for (const { targetId, watcherId } of watches) watchersOf.get(targetId)?.add(watcherId);
+  const cards = await Promise.all(
+    users.map((user) =>
+      cardFor({ ...user, presence: presenceOf.get(user.id) ?? null, watcherIds: watchersOf.get(user.id)! }, now),
+    ),
   );
+  return (viewerId) => cards.map((card) => card(viewerId));
 }
 
-// One card as seen by `viewerId` (does not require showStatus). 404 for an unknown user.
+async function loadCardRow(userId: string): Promise<UserCardRow> {
+  const [user, presence, watches] = await Promise.all([
+    db.user.findUnique({ where: { id: userId }, select: userCardSelect }),
+    db.presenceStatus.findUnique({ where: { userId }, select: presenceSelect }),
+    db.watch.findMany({ where: { targetId: userId }, select: { watcherId: true } }),
+  ]);
+  if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
+  return { ...user, presence, watcherIds: new Set(watches.map((w) => w.watcherId)) };
+}
+
+// One person (does not require showStatus). 404 for an unknown user.
+export async function loadPresenceCard(userId: string, now: Date = new Date()): Promise<CardFor> {
+  return cardFor(await loadCardRow(userId), now);
+}
+
+// Cards of everyone on the board as seen by `viewerId`. Hidden cards are masked here, on
+// the server, for every viewer except the owner.
+export async function getPresenceList(viewerId: string, now: Date = new Date()): Promise<PresenceCard[]> {
+  return (await loadPresenceList(now))(viewerId);
+}
+
+// One card as seen by `viewerId`. 404 for an unknown user.
 export async function getPresenceCard(
   userId: string,
   viewerId: string,
   now: Date = new Date(),
 ): Promise<PresenceCard> {
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    select: { ...userCardSelect, watchedBy: watchedBySelect(viewerId) },
-  });
-  if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
-  return toCard(user, await resolveState(user, now), viewerId, user.watchedBy.length > 0);
+  return (await loadPresenceCard(userId, now))(viewerId);
 }
 
 // The signed-in user's own, unfiltered status plus how many people wait for
 // "Báo khi rảnh" on them (count only).
 export async function getMyPresence(userId: string, now: Date = new Date()): Promise<MyPresence> {
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    select: {
-      ...userCardSelect,
-      watchedBy: watchedBySelect(userId),
-      _count: { select: { watchedBy: true } },
-    },
-  });
-  if (!user) throw new HttpError(404, "Không tìm thấy người dùng");
-  const card = toCard(user, await resolveState(user, now), userId, user.watchedBy.length > 0);
-  return { ...card, watcherCount: user._count.watchedBy };
+  const row = await loadCardRow(userId);
+  const card = await cardFor(row, now);
+  return { ...card(userId), watcherCount: row.watcherIds.size };
 }
 
 // Changes someone else's status. ADMIN: anyone, same rules as their own. SECRETARY: only a
