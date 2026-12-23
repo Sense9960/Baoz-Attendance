@@ -16,6 +16,23 @@ export const LOGIN_TEXT = {
   throttled: "Thử sai quá nhiều lần. Đợi 15 phút rồi thử lại.",
 } as const;
 
+// Shown under a field. The browser's own messages follow the browser's language, not the app's.
+export const FORM_TEXT = {
+  emailMissing: "Bạn chưa nhập email.",
+  emailInvalid: "Email chưa đúng, ví dụ: ten@congty.vn",
+  passwordMissing: "Bạn chưa nhập mật khẩu.",
+  nameMissing: "Bạn chưa nhập họ tên.",
+} as const;
+
+export const ERROR_PAGE_TEXT = {
+  notFoundTitle: "Không tìm thấy trang này",
+  notFoundBody: "Đường dẫn có thể đã đổi hoặc gõ nhầm.",
+  errorTitle: "Có lỗi xảy ra",
+  errorBody: "Bấm Thử lại. Nếu vẫn lỗi, hãy tải lại trang sau ít phút.",
+  retry: "Thử lại",
+  home: "Về bảng trạng thái",
+} as const;
+
 export const COMMON_TEXT = {
   hello: "Xin chào",
   signOut: "Đăng xuất",
@@ -114,6 +131,9 @@ export const ACCOUNT_TEXT = {
   hint: (n: number) => `Ít nhất ${n} ký tự. Đổi xong bạn sẽ đăng nhập lại trên mọi thiết bị.`,
   submit: "Đổi mật khẩu",
   submitting: "Đang đổi…",
+  currentMissing: "Bạn chưa nhập mật khẩu hiện tại.",
+  nextMissing: "Bạn chưa nhập mật khẩu mới.",
+  confirmMissing: "Bạn chưa nhập lại mật khẩu mới.",
   tooShort: (n: number) => `Mật khẩu mới cần ít nhất ${n} ký tự.`,
   tooLong: "Mật khẩu mới quá dài.",
   mismatch: "Hai lần nhập mật khẩu mới không khớp.",

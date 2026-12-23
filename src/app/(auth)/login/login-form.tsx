@@ -1,22 +1,44 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { loginErrors, type LoginErrors } from "@/components/form-errors";
+import { FormField } from "@/components/FormField";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ACCOUNT_TEXT, LOGIN_TEXT } from "@/lib/ui-text";
 import { loginAction, type LoginState } from "./actions";
 
 const inputClass = "h-12 rounded-xl bg-background px-3";
+const NO_ERRORS: LoginErrors = { email: null, password: null };
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
   const passwordChanged = useSearchParams().get("changed") === "1";
+  // Controlled: React empties uncontrolled fields after the action, so a wrong password
+  // would also cost the user the email they typed.
+  const [email, setEmail] = useState("");
+  const [errors, setErrors] = useState<LoginErrors>(NO_ERRORS);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // A failed sign-in: the password is the field to type again.
+  useEffect(() => {
+    if (state.error) passwordRef.current?.focus();
+  }, [state]);
+
+  function check(e: FormEvent<HTMLFormElement>) {
+    const found = loginErrors(email, passwordRef.current?.value ?? "");
+    setErrors(found);
+    if (!found.email && !found.password) return;
+    e.preventDefault(); // also stops the server action
+    (found.email ? emailRef : passwordRef).current?.focus();
+  }
+
+  const hasFieldError = Boolean(errors.email || errors.password);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} onSubmit={check} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
       {passwordChanged && !state.error && (
@@ -25,24 +47,35 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
         </p>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">{LOGIN_TEXT.email}</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" required className={inputClass} />
-      </div>
+      <FormField
+        ref={emailRef}
+        id="email"
+        name="email"
+        type="email"
+        label={LOGIN_TEXT.email}
+        autoComplete="username"
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setErrors((v) => ({ ...v, email: null }));
+        }}
+        error={errors.email}
+        className={inputClass}
+      />
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">{LOGIN_TEXT.password}</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className={inputClass}
-        />
-      </div>
+      <FormField
+        ref={passwordRef}
+        id="password"
+        name="password"
+        type="password"
+        label={LOGIN_TEXT.password}
+        autoComplete="current-password"
+        onChange={() => setErrors((v) => ({ ...v, password: null }))}
+        error={errors.password}
+        className={inputClass}
+      />
 
-      {state.error ? (
+      {state.error && !hasFieldError ? (
         <Alert variant="destructive" className="border-0 bg-transparent p-0">
           <AlertDescription className="text-destructive">{state.error}</AlertDescription>
         </Alert>
