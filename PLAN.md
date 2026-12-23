@@ -418,3 +418,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 20 [ui]: trang nhận được cookie nhưng không còn phiên hợp lệ cũng được coi là hết phiên; đang ẩn thì form Xin gặp mới giữ nguyên chữ nhưng khoá nút gửi; đăng xuất lúc mất mạng thì chặn lại và báo.
 - Bước 20 [ui]: client dùng đúng schema email của server; mật khẩu mới giữ một ô cho mỗi người; cảnh báo rời trang chặn được tải lại, đóng tab, link trong app, không chặn nút Back; mất kết nối báo bằng dải cố định trên đầu bảng.
 - Bước 20 [ui]: dải mất kết nối giữ `fixed`, khi hiện thì thêm `padding-top` cho `body` (có chuyển động 150ms) thay vì dùng sticky, vì dải nằm sâu trong cây component.
+- Bước 20 [ui]: ô trong form có sẵn khi mở trang (đăng nhập, đổi mật khẩu) để uncontrolled và đọc thẳng từ ô lúc gửi; form đăng nhập gọi server action bằng tay để React không xoá ô sau khi gửi.

@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 19:10 | step 20 (ui) phần 5 | sửa lỗi có từ step 19: điền email/mật khẩu trước khi trang tải xong thì bị báo "chưa nhập email" và mất chữ; form đổi mật khẩu cùng lỗi | làm chậm JS của `/login`, điền ngay, chờ tải xong, bấm Đăng nhập → gửi đúng email | đã thử trên trình duyệt phần client (không có DB); đăng nhập thật và `/account` chờ lead thử; chưa có unit test (không có DOM để giả lập hydrate)
 2026-12-23 18:30 | step 20 (ui) phần 4 | dải mất kết nối không còn che tiêu đề và nút: trang đẩy xuống đúng bằng chiều cao dải | 375px, ở đầu trang, ngắt mạng → tiêu đề và nút nằm dưới dải đỏ | chờ lead đo lại trên trình duyệt
 2026-12-23 17:45 | step 20 (ui) phần 3 | email kiểm tra giống server, email trùng báo dưới ô; giữ đủ mật khẩu vừa tạo và cảnh báo khi rời trang; báo mất mạng (form, dải trên đầu trang); Xin gặp tải lỗi thì có báo | ngắt mạng → dải "Mất kết nối mạng"; /admin đặt lại 2 người → 2 ô mật khẩu, tải lại trang bị hỏi | chưa thử trên trình duyệt; nút Back của trình duyệt không chặn được
 2026-12-23 17:20 | step 20 (ui) phần 2 | thông báo dùng `tag` từ payload; hết phiên về /login có câu giải thích và quay lại trang cũ; "Báo khi rảnh" gửi ngay, không chờ hộp xin quyền; sếp bật Ẩn không làm mất lý do đang gõ | khoá nv1 khi đang mở `/` → về /login thấy "Phiên đăng nhập đã hết"; boss bật Ẩn khi nv1 đang gõ → form còn | chưa thử trên trình duyệt; BE chưa gửi `tag`

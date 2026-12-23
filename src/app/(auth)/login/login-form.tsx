@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { loginErrors, type LoginErrors } from "@/components/form-errors";
 import { FormField } from "@/components/FormField";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,37 +17,40 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const params = useSearchParams();
   const passwordChanged = params.get("changed") === "1";
   const expired = params.get("expired") === "1";
-  // Controlled: React empties uncontrolled fields after the action, so a wrong password
-  // would also cost the user the email they typed.
-  const [email, setEmail] = useState("");
+  // The fields are uncontrolled: text typed or autofilled before React has loaded never
+  // reaches React state (and a controlled field would wipe it), so read the fields themselves.
   const [errors, setErrors] = useState<LoginErrors>(NO_ERRORS);
+  const [offline, setOffline] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   // A failed sign-in: the password is the field to type again.
   useEffect(() => {
-    if (state.error) passwordRef.current?.focus();
+    const password = passwordRef.current;
+    if (!state.error || !password) return;
+    password.value = "";
+    password.focus();
   }, [state]);
 
-  const [offline, setOffline] = useState(false);
-
-  function check(e: FormEvent<HTMLFormElement>) {
-    const found = loginErrors(email, passwordRef.current?.value ?? "");
+  function submit(e: FormEvent<HTMLFormElement>) {
+    // Sent by hand: React resets the fields after a form action, which would lose the email.
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const found = loginErrors(emailRef.current?.value ?? "", passwordRef.current?.value ?? "");
     setErrors(found);
-    if (!found.email && !found.password) {
-      // Without a network the server action would end on the crash page and lose the form.
-      setOffline(!navigator.onLine);
-      if (!navigator.onLine) e.preventDefault();
+    if (found.email || found.password) {
+      (found.email ? emailRef : passwordRef).current?.focus();
       return;
     }
-    e.preventDefault(); // also stops the server action
-    (found.email ? emailRef : passwordRef).current?.focus();
+    // Without a network the server action would end on the crash page and lose the form.
+    setOffline(!navigator.onLine);
+    if (navigator.onLine) startTransition(() => formAction(data));
   }
 
   const hasFieldError = Boolean(errors.email || errors.password);
 
   return (
-    <form action={formAction} onSubmit={check} noValidate className="flex flex-col gap-4">
+    <form action={formAction} onSubmit={submit} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
       {passwordChanged && !state.error && (
@@ -69,11 +72,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
         type="email"
         label={LOGIN_TEXT.email}
         autoComplete="username"
-        value={email}
-        onChange={(e) => {
-          setEmail(e.target.value);
-          setErrors((v) => ({ ...v, email: null }));
-        }}
+        onChange={() => setErrors((v) => ({ ...v, email: null }))}
         error={errors.email}
         className={inputClass}
       />

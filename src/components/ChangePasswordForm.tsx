@@ -15,19 +15,26 @@ const FIELDS = [
 ] as const;
 
 export function ChangePasswordForm() {
-  const [values, setValues] = useState({ current: "", next: "", confirm: "" });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<PasswordField, string>>>({});
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
+    // Read the fields, not React state: autofill can run before React has loaded.
+    const input = (id: PasswordField) => form.querySelector<HTMLInputElement>(`#${id}`);
+    const values = {
+      current: input("current")?.value ?? "",
+      next: input("next")?.value ?? "",
+      confirm: input("confirm")?.value ?? "",
+    };
     const found = passwordFieldErrors(values);
     setFieldErrors(found);
     setError(null);
     const first = FIELDS.find((field) => found[field.id]);
     if (first) {
-      e.currentTarget.querySelector<HTMLInputElement>(`#${first.id}`)?.focus();
+      input(first.id)?.focus();
       return;
     }
     setPending(true);
@@ -53,11 +60,7 @@ export function ChangePasswordForm() {
           type="password"
           label={field.label}
           autoComplete={field.autoComplete}
-          value={values[field.id]}
-          onChange={(e) => {
-            setValues((v) => ({ ...v, [field.id]: e.target.value }));
-            setFieldErrors((v) => ({ ...v, [field.id]: undefined }));
-          }}
+          onChange={() => setFieldErrors((v) => ({ ...v, [field.id]: undefined }))}
           error={fieldErrors[field.id]}
           className="h-12 rounded-xl bg-background px-3"
         />
