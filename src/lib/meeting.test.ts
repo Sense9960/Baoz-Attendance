@@ -272,6 +272,7 @@ describe("inviteMeeting", () => {
       title: "Anh Minh mời bạn vào",
       body: "Đến lượt bạn gặp Anh Minh",
       url: "/",
+      tag: "meeting-answer:boss",
     });
     expect(JSON.stringify(sendPushToUsers.mock.calls)).not.toContain("Bí mật");
     expect(queue.items.map((i) => i.requesterId)).toEqual(["nv2"]);
@@ -334,7 +335,15 @@ describe("push to the target on a new request", () => {
       title: "Nhân viên 1 xin gặp",
       body: "Bấm để xem hàng chờ",
       url: "/",
+      tag: "meeting-request:nv1",
     });
+  });
+
+  it("tags each requester separately, so one notification does not replace another", async () => {
+    await ask("nv1", "boss", "Bí mật");
+    await ask("nv2", "boss");
+    const tags = sendPushToUsers.mock.calls.map(([, payload]) => payload.tag);
+    expect(tags).toEqual(["meeting-request:nv1", "meeting-request:nv2"]);
   });
 
   it("stays silent on Không làm phiền, even while the status is hidden", async () => {
@@ -375,7 +384,7 @@ describe("replyMeeting", () => {
     ]);
     expect((await listMyMeetings("nv1")).requests[0]).toMatchObject({ position: 1, reply: "10 phút nữa" });
     expect(sendPushToUsers.mock.calls).toEqual([
-      [["nv1"], { title: "Anh Minh đã trả lời yêu cầu gặp", body: "10 phút nữa", url: "/" }],
+      [["nv1"], { title: "Anh Minh đã trả lời yêu cầu gặp", body: "10 phút nữa", url: "/", tag: "meeting-answer:boss" }],
     ]);
     expect(published).toHaveBeenCalledWith({ targetId: "boss", userIds: ["boss", "nv1", "nv2"] });
   });

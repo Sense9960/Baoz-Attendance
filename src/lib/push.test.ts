@@ -42,7 +42,7 @@ import {
   sendPushToUsers,
 } from "./push";
 
-const PAYLOAD = { title: "Anh Minh đang rảnh", body: "Bấm để xem trạng thái", url: "/" };
+const PAYLOAD = { title: "Anh Minh đang rảnh", body: "Bấm để xem trạng thái", url: "/", tag: "available:boss" };
 const sub = (id: string, userId: string): FakeSub => ({
   id,
   userId,

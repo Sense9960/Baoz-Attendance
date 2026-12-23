@@ -17,7 +17,7 @@ import {
   type MyMeetingRequest,
   type MyMeetingRequests,
 } from "@/lib/presence-contract";
-import { PUSH_TEXT, sendPushToUsers } from "@/lib/push";
+import { PUSH_TAG, PUSH_TEXT, sendPushToUsers } from "@/lib/push";
 import type { MeetingOutcome } from "@prisma/client";
 import type { z } from "zod";
 
@@ -98,6 +98,7 @@ async function notifyTarget(requesterId: string, targetId: string): Promise<void
       title: PUSH_TEXT.meetingRequestTitle(requester?.name ?? ""),
       body: PUSH_TEXT.meetingRequestBody,
       url: PUSH_TEXT.url,
+      tag: PUSH_TAG.meetingRequest(requesterId),
     });
   } catch (err) {
     console.error("Meeting request push failed", err instanceof Error ? err.message : err);
@@ -248,6 +249,7 @@ export async function inviteMeeting(targetId: string, requestId: string): Promis
       title: PUSH_TEXT.meetingInviteTitle(name),
       body: PUSH_TEXT.meetingInviteBody(name),
       url: PUSH_TEXT.url,
+      tag: PUSH_TAG.meetingAnswer(targetId),
     });
   } catch (err) {
     console.error("Meeting invite push failed", err instanceof Error ? err.message : err);
@@ -284,6 +286,7 @@ export async function replyMeeting(targetId: string, requestId: string, reply: s
         title: PUSH_TEXT.meetingReplyTitle(target?.name ?? ""),
         body: reply,
         url: PUSH_TEXT.url,
+        tag: PUSH_TAG.meetingAnswer(targetId),
       });
     } catch (err) {
       console.error("Meeting reply push failed", err instanceof Error ? err.message : err);

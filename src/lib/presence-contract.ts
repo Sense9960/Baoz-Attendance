@@ -102,7 +102,9 @@ export type PushSubscriptionInput = z.input<typeof pushSubscriptionSchema>;
 export const pushUnsubscribeSchema = z.object({ endpoint: z.url().max(2048) });
 
 // Payload of every Web Push message; public/sw.js reads these fields.
-export type PushPayload = { title: string; body: string; url: string };
+// `tag`: a new notification replaces the one on screen with the same tag. Ids only, never
+// a name, reason or note.
+export type PushPayload = { title: string; body: string; url: string; tag: string };
 
 // ---- Step 11: "Xin gặp" queue (approved by the user on 2026-12-21) ----
 // One pending request per (requester, target); deleted when the target invites or

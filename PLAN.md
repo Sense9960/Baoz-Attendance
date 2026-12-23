@@ -426,3 +426,4 @@ Quy tắc làm việc chi tiết (mỗi lần một bước, test xong mới com
 - Bước 20: `npm run dev` là `next dev` chạy trong Node, lấy D1 cục bộ qua `getPlatformProxy()` của `wrangler` (không thêm thư viện), scheduler chạy bằng `setInterval` 30 giây trong `lib/dev-runtime.ts`. Chế độ này không đi qua `worker.ts` và Durable Object, nên phần đó phải thử bằng `cf:build` + `cf:dev`.
 - Bước 20: `.dev.vars` là nơi duy nhất đặt secret ở local; `npm run dev` nạp nó trước nên nó thắng `.env` cũ.
 - Bước 20: khi chép dữ liệu PostgreSQL sang D1 cục bộ thì bỏ `PushSubscription`, vì subscription gắn với khoá VAPID cũ; ai cần thì bấm bật thông báo lại.
+- Bước 20: `PushPayload` có thêm `tag` (lead chốt): `available:<id sếp>`, `meeting-request:<id người xin>`, `meeting-answer:<id sếp>` (mời vào và trả lời nhanh dùng chung). Chỉ chứa id. `public/sw.js` do FE đổi để dùng trường này.

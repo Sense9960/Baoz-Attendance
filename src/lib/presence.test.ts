@@ -386,6 +386,7 @@ describe("Báo khi rảnh push (step 9)", () => {
       title: "Anh Minh đang rảnh",
       body: "Bấm để xem trạng thái",
       url: "/",
+      tag: "available:boss",
     });
     expect(store.watches).toEqual([{ watcherId: "nv1", targetId: "other" }]);
   });

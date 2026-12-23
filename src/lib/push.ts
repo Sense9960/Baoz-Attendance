@@ -23,6 +23,14 @@ export const PUSH_TEXT = {
   url: "/",
 } as const;
 
+// One tag per subject, so two people asking to meet stay two notifications, while an invite
+// replaces the earlier quick reply of the same boss.
+export const PUSH_TAG = {
+  available: (bossId: string) => `available:${bossId}`,
+  meetingRequest: (requesterId: string) => `meeting-request:${requesterId}`,
+  meetingAnswer: (bossId: string) => `meeting-answer:${bossId}`,
+} as const;
+
 // Short TTL: "đang rảnh" is stale after an hour, so the push service may drop it.
 export const PUSH_TTL_SECONDS = 60 * 60;
 

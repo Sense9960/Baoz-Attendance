@@ -2,6 +2,7 @@
 
 Nhật ký mới nhất ở trên cùng. Dạng: `YYYY-MM-DD HH:mm | step N | đã làm gì | cách kiểm tra | việc còn dở`
 
+2026-12-23 16:27 | step 20 (backend) | mỗi loại thông báo đẩy có `tag` riêng theo người (`PUSH_TAG` trong `lib/push.ts`) để tin sau không đè tin khác | `npm test`; sau khi FE đổi `sw.js`: hai người xin gặp thì máy sếp hiện hai thông báo | chờ FE dùng `tag` trong `public/sw.js`
 2026-12-23 16:25 | step 20 (backend) | gộp nhánh `cloudflare` vào `one-main`; `npm run dev` chạy lại được, dùng D1 cục bộ (`lib/dev-runtime.ts`); chép dữ liệu PostgreSQL cục bộ sang D1 cục bộ | `npm run dev` → đăng nhập, đổi trạng thái có hẹn giờ, trình duyệt thứ hai đổi theo, hết giờ tự về "Có mặt" | người dùng chưa xem ở local; chưa gộp vào `main`
 2026-12-23 15:39 | step 19 (ui) | Form đăng nhập, đổi mật khẩu, tài khoản báo lỗi tiếng Việt ngay dưới ô (thay câu của trình duyệt); sai mật khẩu không còn xoá email; thêm trang 404 và trang lỗi tiếng Việt | Bấm Đăng nhập khi thiếu mật khẩu: hiện "Bạn chưa nhập mật khẩu.", con trỏ vào ô mật khẩu; mở /abc: trang 404 tiếng Việt | Chưa thử trên điện thoại thật
 2026-12-23 18:00 | step 18 [ui] | link manifest có `crossorigin="use-credentials"` (manifest chuyển sang route handler), 335 test + build qua | sau deploy: DevTools → Application → Manifest không còn lỗi 302 | icon do trình duyệt tự tải, chưa kiểm được sau Cloudflare Access

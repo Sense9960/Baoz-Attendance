@@ -5,7 +5,7 @@ import type { Prisma, Role, Status } from "@prisma/client";
 import { publishPresenceChange } from "@/lib/bus";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
-import { PUSH_TEXT, sendPushToUsers } from "@/lib/push";
+import { PUSH_TAG, PUSH_TEXT, sendPushToUsers } from "@/lib/push";
 import type { MyPresence, PresenceCard, PresenceUpdate, PushPayload } from "@/lib/presence-contract";
 
 // Current state of one person, as stored (or as defaulted when no row exists yet).
@@ -118,7 +118,7 @@ async function afterPresenceChange(change: PresenceChange, name: string): Promis
 
   if (watcherIds.length > 0) {
     try {
-      await sendPushToUsers(watcherIds, availablePayload(name));
+      await sendPushToUsers(watcherIds, availablePayload(change.userId, name));
     } catch (err) {
       console.error("Watcher notification failed", err instanceof Error ? err.message : err);
     }
@@ -136,8 +136,13 @@ export async function takeWatcherIds(targetId: string): Promise<string[]> {
 
 // "Báo khi rảnh" push. Also sent while the target is hidden (the watch is kept while
 // hidden, PLAN rule 5); it never contains the note, only "<name> đang rảnh".
-function availablePayload(name: string): PushPayload {
-  return { title: PUSH_TEXT.availableTitle(name), body: PUSH_TEXT.availableBody, url: PUSH_TEXT.url };
+function availablePayload(userId: string, name: string): PushPayload {
+  return {
+    title: PUSH_TEXT.availableTitle(name),
+    body: PUSH_TEXT.availableBody,
+    url: PUSH_TEXT.url,
+    tag: PUSH_TAG.available(userId),
+  };
 }
 
 function isExpired(state: Pick<PresenceState, "until"> | null, now: Date): boolean {
